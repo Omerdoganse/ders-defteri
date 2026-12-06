@@ -1,0 +1,271 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Banknote, CalendarDays, ChartNoAxesCombined, CircleDollarSign, DatabaseBackup,
+  Download, FileSpreadsheet, Landmark, Pencil, Plus, Printer, ReceiptText,
+  Trash2, Upload, Wallet, X,
+} from 'lucide-react';
+import {
+  Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
+
+const currency = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+const monthName = new Intl.DateTimeFormat('tr-TR', { month: 'short', year: '2-digit' });
+const statusName = { planned: 'Planlandı', done: 'Tamamlandı', cancelled: 'İptal edildi', postponed: 'Ertelendi' };
+const methodName = { cash: 'Nakit', eft: 'Havale/EFT' };
+const sum = (items, value) => items.reduce((total, item) => total + value(item), 0);
+const trDate = date => date.split('-').reverse().join('.');
+const monthKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+const dateOrder = (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
+
+function hours(lesson) {
+  const minutes = clock => {
+    const [hour, minute] = clock.split(':').map(Number);
+    return hour * 60 + minute;
+  };
+  return (minutes(lesson.end) - minutes(lesson.start)) / 60;
+}
+
+function downloadCSV(rows, title) {
+  const quote = value => {
+    let cell = String(value ?? '');
+    if (/^[\s]*[=+@-]/.test(cell)) cell = "'" + cell;
+    return '"' + cell.replaceAll('"', '""') + '"';
+  };
+  const content = '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = title + '.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const scopedStyles = `
+.finance-view .fin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.finance-view .fin-stat{padding:20px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.finance-view .fin-stat strong{grid-column:1/-1;font-size:clamp(19px,2.2vw,32px);line-height:1.15;letter-spacing:-.04em}
+.finance-view .fin-stat span,.finance-view .fin-subtitle{opacity:.75}.finance-view .fin-stat svg{color:#509f98}
+.finance-view .fin-section{padding:20px;min-width:0}.finance-view .fin-section h2{margin:0;font-size:1.17rem}
+.finance-view .fin-stack{display:grid;gap:18px}.finance-view .fin-actions,.finance-view .fin-filters,.finance-view .fin-heading{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.finance-view .fin-heading{justify-content:space-between;margin-bottom:15px}.finance-view .fin-filters{align-items:end}
+.finance-view .fin-filters label{display:grid;gap:5px;font-size:.88rem}.finance-view .fin-filters select,.finance-view .fin-filters input{min-height:38px}
+.finance-view table,.fin-print table{width:100%;border-collapse:collapse;text-align:left}
+.finance-view th,.finance-view td{white-space:nowrap;padding:12px 8px;border-bottom:1px solid rgba(125,145,155,.2)}
+.finance-view th{font-size:.84rem;font-weight:600}.finance-view .fin-icon{padding:7px;min-width:30px;min-height:30px}
+.finance-view .fin-money{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:650}
+.finance-view .fin-method{display:inline-flex;gap:6px;align-items:center}
+.finance-view .fin-chart{width:100%;min-width:0;height:265px;font-size:.84rem;margin-top:1rem}
+.finance-view .fin-status{margin:.75rem 0 0}.finance-view .fin-subtitle{margin:6px 0 15px}
+.fin-slip{width:min(470px,94vw)}.fin-slip header,.fin-slip footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fin-slip h2{margin:0;font-size:1.3rem}.fin-slip dl,.fin-print dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;padding:12px 0}
+.fin-slip dd,.fin-print dd{margin:0;text-align:right;overflow-wrap:anywhere}.fin-slip .fin-receipt-total{font-size:2rem;font-weight:700;letter-spacing:-.04em;margin:1rem 0}
+.fin-print{display:none}
+@media(max-width:650px){.finance-view .fin-stats{grid-template-columns:1fr;gap:8px}.finance-view .fin-stat{display:flex;justify-content:space-between;padding:12px 15px}.finance-view .fin-stat svg{display:none}.finance-view .fin-section{padding:13px}.finance-view .fin-filters label{flex:1;min-width:145px}}
+@media print{
+dialog.fin-slip,dialog.fin-slip::backdrop{display:none!important}
+body:has(>.fin-print)>*:not(.fin-print){display:none!important}
+body:has(>.fin-print){background:#fff!important;color:#17272a!important;margin:0!important;font:11pt Arial,sans-serif!important}
+body>.fin-print{display:block!important;padding:6mm;color:#17272a;background:#fff}
+.fin-print h1{font-size:22pt}.fin-print h2{font-size:14pt;margin-top:7mm}
+.fin-print .table-wrap{overflow:visible;max-width:none;border:0}.fin-print table{min-width:0;width:100%;font-size:9pt}
+.fin-print td,.fin-print th{white-space:normal;overflow-wrap:anywhere}
+.fin-print th,.fin-print td{padding:6px 4px;border-bottom:1px solid #ccd5d7}
+.fin-print th{background:#edf4f3}.fin-print tr{break-inside:avoid}.fin-print thead{display:table-header-group}
+.fin-print dl{max-width:420px}.fin-print .print-totals{display:flex;flex-wrap:wrap;gap:22px}
+}
+`;
+
+function Stats({ entries }) {
+  return <div className="fin-stats">{entries.map(([label, value, Icon]) =>
+    <div key={label} className="card fin-stat"><span>{label}</span><Icon size={21} aria-hidden/><strong>{value}</strong></div>
+  )}</div>;
+}
+
+function Filters({ students, studentId, setStudent, month, setMonth }) {
+  return <div className="fin-filters">
+    <label>Öğrenci<select value={studentId} onChange={event => setStudent(event.target.value)}>
+      <option value="">Tüm öğrenciler</option>
+      {students.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
+    </select></label>
+    <label>Dönem<input type="month" value={month} onChange={event => setMonth(event.target.value)}/></label>
+    {month && <button type="button" className="btn" onClick={() => setMonth('')}>Tüm dönemler</button>}
+  </div>;
+}
+
+function PrintSheet({ children }) {
+  return createPortal(<article className="fin-print">{children}</article>, document.body);
+}
+
+function Receipt({ payment, student, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const current = dialog.current;
+    current.showModal();
+    return () => current.close();
+  }, []);
+  const details = <><p className="fin-receipt-total">{currency.format(payment.amount)}</p><dl>
+    <dt>Makbuz numarası</dt><dd>{'TH-' + String(payment.id).padStart(5, '0')}</dd>
+    <dt>Öğrenci</dt><dd>{student?.name}</dd>
+    <dt>Tahsilat tarihi</dt><dd>{trDate(payment.date)}</dd>
+    <dt>Ödeme yöntemi</dt><dd>{methodName[payment.method]}</dd>
+    {payment.credits > 0 && <><dt>Satın alınan ders</dt><dd>{payment.credits}</dd></>}
+    {payment.note && <><dt>Açıklama</dt><dd>{payment.note}</dd></>}
+  </dl></>;
+  return <>
+    <dialog className="card fin-slip" ref={dialog} onCancel={onClose} aria-label="Tahsilat makbuzu"
+      style={{position:'fixed',inset:0,margin:'auto',padding:24,maxHeight:'85vh',overflow:'auto'}}>
+      <header><h2>Tahsilat makbuzu</h2><button className="btn" onClick={onClose} aria-label="Makbuzu kapat"><X size={17}/></button></header>
+      {details}<footer><button className="btn primary" onClick={() => window.print()}><Printer size={16}/>Yazdır / PDF</button></footer>
+    </dialog>
+    <PrintSheet><h1>Tahsilat makbuzu</h1>{details}</PrintSheet>
+  </>;
+}
+
+function PaymentTable({ payments, names, actions }) {
+  if (!payments.length) return <p className="empty">Bu seçim için tahsilat kaydı bulunmuyor.</p>;
+  return <div className="table-wrap"><table><thead><tr><th>Tarih</th><th>Öğrenci</th><th>Yöntem</th><th>Tutar</th>
+    <th>Ders hakkı</th>{actions && <th>İşlemler</th>}</tr></thead><tbody>
+    {payments.map(item => <tr key={item.id}><td>{trDate(item.date)}</td><td>{names.get(item.studentId)}</td>
+      <td><span className="fin-method">{item.method === 'eft' ? <Landmark size={15}/> : <Banknote size={15}/>}
+        {methodName[item.method]}</span></td><td className="fin-money">{currency.format(item.amount)}</td><td>{item.credits || '—'}</td>
+      {actions && <td>{actions(item)}</td>}</tr>)}
+  </tbody></table></div>;
+}
+
+function matches(row, studentId, month) {
+  return (!studentId || row.studentId === Number(studentId)) && (!month || row.date.startsWith(month));
+}
+
+export function Finance({ data, open, remove }) {
+  const [studentId, setStudent] = useState('');
+  const [month, setMonth] = useState('');
+  const [receiptId, setReceipt] = useState(null);
+  const names = new Map(data.students.map(student => [student.id, student.name]));
+  const selected = data.payments.filter(row => matches(row, studentId, month)).sort(dateOrder);
+  const receipt = data.payments.find(row => row.id === receiptId);
+  const monthly = data.payments.filter(row => row.date.startsWith(monthKey(new Date())));
+  const totals = data.totals;
+  return <div className="finance-view"><style>{scopedStyles}</style>
+    <div className="page-head"><h1>Ödemeler &amp; Finans</h1><button className="btn primary" disabled={!data.students.length}
+      onClick={() => open({ type: 'payment', studentId: Number(studentId) || undefined })}><Plus size={17}/>Tahsilat ekle</button></div>
+    <div className="fin-stack"><Stats entries={[
+      ['Bu ay tahsil edilen', currency.format(sum(monthly, row => row.amount)), Wallet],
+      ['Bekleyen bakiye', currency.format(sum(totals, row => Math.max(0, row.balance))), CircleDollarSign],
+      ['Toplam tahsilat', currency.format(sum(data.payments, row => row.amount)), Banknote],
+    ]}/>
+    <section className="card fin-section"><div className="fin-heading"><h2>Tahsilat geçmişi</h2>
+      <Filters {...{ students: data.students, studentId, setStudent, month, setMonth }}/></div>
+      <PaymentTable payments={selected} names={names} actions={item => <div className="fin-actions">
+        <button className="btn fin-icon" title="Makbuzu görüntüle" aria-label="Makbuzu görüntüle" onClick={() => setReceipt(item.id)}><ReceiptText size={16}/></button>
+        <button className="btn fin-icon" title="Tahsilatı düzenle" aria-label="Tahsilatı düzenle" onClick={() => open({ type:'payment', item })}><Pencil size={15}/></button>
+        <button className="btn fin-icon" title="Tahsilatı sil" aria-label="Tahsilatı sil" onClick={() => remove('payment', item.id)}><Trash2 size={15}/></button>
+      </div>}/></section>
+    <section className="card fin-section"><div className="fin-heading"><h2>Öğrenci hesapları</h2></div>
+      {data.students.length ? <div className="table-wrap"><table><thead><tr><th>Öğrenci</th><th>Ücretlendirme</th><th>Hakediş</th><th>Alınan ödeme</th><th>Kalan hak</th><th>Bakiye</th></tr></thead>
+        <tbody>{data.students.filter(s => !studentId || s.id === Number(studentId)).map(student => {
+          const t = totals.find(row => row.studentId === student.id) || { earned:0, paid:0, credits:0, balance:0 };
+          return <tr key={student.id}><td>{student.name}</td><td>{student.model === 'package' ? 'Peşin paket' : 'Ders başı'}</td><td>{currency.format(t.earned)}</td>
+            <td>{currency.format(t.paid)}</td><td>{student.model === 'package' || t.credits ? t.credits : '—'}</td>
+            <td>{t.balance === 0 ? 'Kapalı' : currency.format(Math.abs(t.balance)) + (t.balance > 0 ? ' borç' : ' avans')}</td></tr>;
+        })}</tbody></table></div> : <p className="empty">Henüz öğrenci bulunmuyor.</p>}</section></div>
+    {receipt && <Receipt payment={receipt} student={data.students.find(student => student.id === receipt.studentId)} onClose={() => setReceipt(null)}/>}
+  </div>;
+}
+
+function makeChart(lessons, month) {
+  const lastMonth = month ? new Date(month + '-01T12:00:00') : new Date();
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(lastMonth.getFullYear(), lastMonth.getMonth() - 5 + index, 1);
+    const key = monthKey(date);
+    const selected = lessons.filter(row => row.status === 'done' && row.date.startsWith(key));
+    return { month:monthName.format(date), earned:sum(selected, row => row.fee), hours:sum(selected, hours) };
+  });
+}
+
+function Backup({ refresh }) {
+  const input = useRef(null);
+  const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function restore(file) {
+    if (!file) return;
+    setFeedback('');
+    setBusy(true);
+    try {
+      const content = await file.text();
+      JSON.parse(content);
+      if (!window.confirm('Mevcut veriler seçtiğiniz yedekteki kayıtlarla değiştirilecek. Geri yüklemek istiyor musunuz?')) return;
+      const response = await fetch('/api/restore', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:content });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || 'Yedek geri yüklenemedi.');
+      }
+      await refresh();
+      setFeedback('Yedek geri yüklendi.');
+    } catch (error) {
+      setFeedback(error instanceof SyntaxError ? 'Seçilen dosya geçerli bir JSON yedeği değil.' : error.message);
+    } finally {
+      input.current.value = '';
+      setBusy(false);
+    }
+  }
+
+  return <section className="card fin-section"><div className="fin-heading"><h2>Yerel yedekleme</h2><DatabaseBackup size={21}/></div>
+    <p className="fin-subtitle">Öğrenci, ders, ödev ve tahsilat kayıtlarını tek bir JSON dosyasına kaydedebilirsin.</p>
+    <div className="fin-actions"><a className="btn" href="/api/backup" download="ders-defteri-yedek.json"><Download size={16}/>Yedek indir</a>
+      <button className="btn" disabled={busy} onClick={() => input.current.click()}><Upload size={16}/>{busy ? 'Geri yükleniyor…' : 'Yedekten geri yükle'}</button>
+      <input type="file" ref={input} accept=".json,application/json" hidden onChange={event => restore(event.target.files[0])}/></div>
+    {feedback && <p className="fin-status" role="status">{feedback}</p>}
+  </section>;
+}
+
+export function Reports({ data, refresh }) {
+  const [studentId, setStudent] = useState('');
+  const [month, setMonth] = useState(() => monthKey(new Date()));
+  const names = new Map(data.students.map(student => [student.id, student.name]));
+  const lessons = data.lessons.filter(row => matches(row, studentId, month)).sort(dateOrder);
+  const payments = data.payments.filter(row => matches(row, studentId, month)).sort(dateOrder);
+  const completed = lessons.filter(row => row.status === 'done');
+  const earned = sum(completed, row => row.fee);
+  const paid = sum(payments, row => row.amount);
+  const duration = sum(completed, hours);
+  const chart = makeChart(data.lessons.filter(row => !studentId || row.studentId === Number(studentId)), month);
+  const studentTitle = names.get(Number(studentId)) || 'Tüm öğrenciler';
+  const period = month ? new Intl.DateTimeFormat('tr-TR', { month:'long', year:'numeric' }).format(new Date(month + '-01T12:00:00')) : 'Tüm dönemler';
+  const ledger = [
+    ...lessons.map(row => ({ date:row.date, time:row.start, cells:[trDate(row.date), names.get(row.studentId), 'Ders', row.subject,
+      row.start + '–' + row.end, statusName[row.status], row.topic || '', row.status === 'done' ? row.fee : 0, 0] })),
+    ...payments.map(row => ({ date:row.date, time:'', cells:[trDate(row.date), names.get(row.studentId), 'Tahsilat', methodName[row.method],
+      '', '', row.note || '', 0, row.amount] })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || a.time.localeCompare(b.time));
+  const columns = ['Tarih', 'Öğrenci', 'İşlem', 'Ders / Yöntem', 'Saat', 'Durum', 'Konu / Not', 'Hakediş (₺)', 'Tahsilat (₺)'];
+  const ledgerTable = <div className="table-wrap"><table><thead><tr>{columns.map(title => <th key={title}>{title}</th>)}</tr></thead>
+    <tbody>{ledger.map(({ cells }, index) => <tr key={index}>{cells.map((cell, i) =>
+      <td key={i}>{i >= 7 ? (cell ? currency.format(cell) : '—') : cell}</td>)}</tr>)}</tbody></table></div>;
+  return <div className="finance-view"><style>{scopedStyles}</style><div className="page-head"><h1>Raporlar &amp; Yedekleme</h1></div>
+    <div className="fin-stack"><section className="card fin-section"><div className="fin-heading"><h2>Ders ve ödeme dökümü</h2>
+      <div className="fin-actions"><button className="btn" onClick={() => downloadCSV([columns, ...ledger.map(row => row.cells.map((cell, i) => i >= 7 ? number.format(cell) : cell))], 'Ders dökümü - ' + studentTitle + ' - ' + period)}>
+        <FileSpreadsheet size={16}/>CSV indir</button><button className="btn" onClick={() => window.print()}><Printer size={16}/>Yazdır / PDF</button></div></div>
+      <Filters {...{ students:data.students, studentId, setStudent, month, setMonth }}/></section>
+    <Stats entries={ [['Ders saati', number.format(duration) + ' saat', CalendarDays], ['Kazanılan gelir', currency.format(earned), ChartNoAxesCombined], ['Tahsil edilen', currency.format(paid), Banknote]] }/>
+    <section className="card fin-section"><h2>Aylık hakediş ve ders saati</h2><p className="fin-subtitle">{studentTitle} · {chart[0].month} – {chart[5].month}</p>
+      <div className="fin-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={chart} margin={{ top:8,right:8,left:4,bottom:0 }}>
+        <CartesianGrid vertical={false} stroke="rgba(130,152,157,.25)" strokeDasharray="3 5"/><XAxis dataKey="month" tick={{fill:'currentColor'}} tickLine={false} axisLine={false}/>
+        <YAxis yAxisId="earned" width={55} tick={{fill:'currentColor'}} tickLine={false} axisLine={false} tickFormatter={value => new Intl.NumberFormat('tr-TR', { notation:'compact' }).format(value) + ' ₺'}/>
+        <YAxis yAxisId="hours" orientation="right" width={34} tick={{fill:'currentColor'}} tickLine={false} axisLine={false} tickFormatter={value => number.format(value) + 's'}/>
+        <Tooltip contentStyle={{background:'#fff',color:'#183039',borderRadius:12}} formatter={(value, key) => key === 'Hakediş' ? currency.format(value) : number.format(value) + ' saat'}/>
+        <Legend/><Bar yAxisId="earned" dataKey="earned" name="Hakediş" fill="#378b81" radius={[6,6,0,0]} maxBarSize={38}/>
+        <Line yAxisId="hours" dataKey="hours" name="Ders saati" type="monotone" stroke="#ab783d" strokeWidth={3} dot={{r:4}}/>
+      </ComposedChart></ResponsiveContainer></div></section>
+    <section className="card fin-section"><div className="fin-heading"><h2>İşlem ayrıntıları</h2><span>{ledger.length} kayıt</span></div>
+      {ledger.length ? ledgerTable : <p className="empty">Seçilen öğrenci ve döneme ait işlem bulunmuyor.</p>}</section>
+    <Backup refresh={refresh}/></div>
+    <PrintSheet><h1>Ders ve ödeme dökümü</h1><p>{studentTitle} · {period}</p>
+      <div className="print-totals"><p>Ders saati <b>{number.format(duration)}</b></p><p>Hakediş <b>{currency.format(earned)}</b></p>
+        <p>Tahsilat <b>{currency.format(paid)}</b></p></div>{ledger.length ? ledgerTable : <p>Bu dönem için işlem bulunmuyor.</p>}</PrintSheet>
+  </div>;
+}

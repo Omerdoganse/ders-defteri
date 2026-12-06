@@ -1,0 +1,129 @@
+:root {
+  --sand: #F0E5DB;
+  --mocha: #474329;
+  --pink: #FC75B4;
+  --pink-wash: #FBE0EA;
+  --ink: #37331F;
+  --muted: #615940;
+  --line: #CBBBA7;
+  --solid: #FFF9F3;
+}
+*{box-sizing:border-box}html{background:var(--sand);color:var(--ink);font:16px/1.45 Roboto,system-ui,sans-serif}body{margin:0}header{position:sticky;top:0;z-index:1;background:var(--mocha);color:white;display:flex;align-items:center;justify-content:space-between;padding:16px 20px;box-shadow:0 4px 16px #47432930}header strong{font-size:1.25rem}main{max-width:760px;margin:auto;padding:20px}h1{font-size:1.9rem;line-height:1.12;margin:8px 0 20px}h2{font-size:1.15rem;margin:4px 0 10px}p{margin:6px 0 12px;color:var(--muted)}button,input,select{font:inherit}button{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--solid);color:var(--ink);font-weight:600;padding:8px 14px;cursor:pointer}button:active{transform:scale(.97);background:var(--pink-wash)}.primary{background:var(--pink);color:white;border-color:var(--pink)}.primary:active{background:#ed5fa3}article,.sheet{border:1px solid var(--line);background:var(--solid);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 4px 14px #47432918}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.line{display:flex;justify-content:space-between;gap:8px;align-items:center}.muted,small{color:var(--muted)}label{display:grid;gap:4px;margin:10px 0;font-size:.94rem}input,select{width:100%;min-height:43px;padding:8px;border:1px solid #a69b80;border-radius:8px;background:var(--solid);color:var(--ink)}dialog{width:min(94vw,460px);max-height:92vh;border:0;border-radius:18px;padding:20px;color:var(--ink)}dialog::backdrop{background:#47432980}footer{display:flex;gap:8px;justify-content:flex-end}#problem{color:#832c48}#message:not(:empty){position:fixed;bottom:12px;left:5%;width:90%;background:var(--mocha);color:white;padding:12px 16px;border-radius:12px;z-index:2}.selected{background:var(--pink)}.metrics{display:flex;gap:10px;flex-wrap:wrap}.metrics b{display:block;font-size:1.25rem}.metrics span{flex:1;background:#e8dacb;padding:12px;border-radius:10px;min-width:100px}.person{width:100%;text-align:left;margin:4px 0}main,article{overflow-wrap:anywhere}
+
+.primary {color: #292517}
+header {color: var(--sand)}
+#message:not(:empty) {color: var(--sand)}
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {outline: 2px solid var(--mocha); outline-offset: 2px}
+input[type=checkbox] {accent-color: var(--mocha)}
+.studyplan button[aria-pressed=true] {background: var(--pink); color: #292517; border-color: #C85B89}
+.studyplan section, .plan-scroll td, .plan-scroll th {border-color: var(--line)}
+.studyplan .plan-slot {border-left-color: var(--mocha)}
+.studyplan .plan-slot[data-activity=listen] {border-left-color: var(--pink)}
+.studyplan .plan-slot[data-activity=test] {border-left-color: #A94A73}
+.studyplan .plan-slot[data-activity=exam] {border-left-color: #76542F}
+.plan-issue {background: var(--pink-wash); border-left-color: #BC537D}
+.plan-dialog, .plan-dialog input, .plan-dialog select, .plan-dialog textarea {border-color: var(--line)}
+.plan-dialog::backdrop {background: #47432980}
+.plan-dialog textarea {background: var(--solid); color: var(--ink)}
+.plan-dialog button[type=submit] {background: var(--pink); color: #292517; border-color: #C85B89}
+
+:root {
+  --radius-card: 28px;
+  --radius-field: 18px;
+  --radius-pill: 999px;
+}
+header {
+  top: 8px;
+  max-width: 720px;
+  margin: 8px auto 0;
+  width: calc(100% - 24px);
+  border-radius: var(--radius-pill);
+  padding: 10px 14px 10px 20px;
+}
+header button {min-height: 38px; padding-inline: 14px}
+button, .studyplan button, .plan-dialog button, #message:not(:empty) {
+  border-radius: var(--radius-pill);
+}
+input, select, .plan-dialog input, .plan-dialog select, .plan-dialog textarea {
+  border-radius: var(--radius-field);
+  padding-inline: 12px;
+}
+article, .sheet, dialog, .plan-dialog {
+  border-radius: var(--radius-card);
+}
+.metrics span {border-radius: 22px}
+.studyplan section {border-top: 0}
+.studyplan .plan-slot, .studyplan .plan-week-list button {
+  border: 1px solid #e7d9cb;
+  border-radius: var(--radius-card);
+  box-shadow: 0 4px 14px #47432910;
+}
+.studyplan .plan-slot {padding: 16px}
+.studyplan .plan-week-list button {padding: 12px 16px}
+.plan-slot-head strong {
+  border-radius: var(--radius-pill);
+  background: #eee4d7;
+  padding: 4px 10px;
+}
+.plan-slot[data-activity=listen] .plan-slot-head strong,
+.plan-slot[data-activity=test] .plan-slot-head strong {
+  background: var(--pink-wash);
+  color: #602444;
+}
+.plan-issue {
+  border: 0;
+  border-radius: 19px;
+  padding: 12px;
+}
+
+.student-level {margin: 0 0 6px; font-size: .9rem; font-weight: 700}
+.student-intro {margin: 15px 0}
+.student-intro h1 {margin: 0}
+.profile-tabs button {min-width: 0}
+
+body[data-stage=primary] .student-intro {
+  background: var(--pink-wash);
+  padding: 20px;
+  border-radius: 34px;
+}
+body[data-stage=primary] .profile-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 8px;
+}
+body[data-stage=primary] .profile-tabs button {min-height: 49px}
+body[data-stage=primary] .studyplan h2 {font-size: 1.5rem}
+body[data-stage=primary] .studyplan .plan-slot {padding: 18px; border-radius: 34px}
+body[data-stage=primary] .plan-slot h4 {font-size: 1.3rem}
+body[data-stage=primary] .plan-slot .plan-actions button {min-height: 44px}
+
+body[data-stage=middle] .student-intro {
+  background: var(--solid);
+  padding: 18px 21px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+body[data-stage=middle] .plan-week-list button {
+  border-radius: 18px;
+  box-shadow: none;
+  border-color: #d8c7b4;
+}
+body[data-stage=middle] .plan-week-list button:focus-visible {background: var(--pink-wash)}
+
+body[data-stage=high] .student-intro {
+  background: var(--mocha);
+  color: var(--sand);
+  padding: 13px 19px 16px;
+  border-radius: 19px;
+}
+body[data-stage=high] .student-level {color: var(--pink)}
+body[data-stage=high] .student-intro h1 {font-size: 1.6rem}
+body[data-stage=high] .metrics {gap: 6px}
+body[data-stage=high] .metrics span {padding: 8px 11px; border-radius: 14px}
+body[data-stage=high] .studyplan .plan-scroll {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--solid);
+}
+body[data-stage=high] .studyplan th,
+body[data-stage=high] .studyplan td {padding: 7px}
