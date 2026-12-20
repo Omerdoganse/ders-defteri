@@ -1,3 +1,4 @@
+import {initLearning,importLearning} from './learning.js';
 import Database from 'better-sqlite3';
 import '../android/assets/planner-core.js';
 import { mkdirSync } from 'node:fs';
@@ -54,7 +55,15 @@ export function openDB(path=process.env.DERS_DB || fileURLToPath(new URL('../dat
   CREATE INDEX IF NOT EXISTS homework_owner ON Homework(studentId,due);
   CREATE TABLE IF NOT EXISTS Meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS StudyPlan(studentId INTEGER PRIMARY KEY REFERENCES Students ON DELETE CASCADE, data TEXT NOT NULL);
-  PRAGMA user_version=1;`);
+  CREATE TABLE IF NOT EXISTS Invitations(studentId INTEGER PRIMARY KEY REFERENCES Students(id) ON DELETE CASCADE, code TEXT UNIQUE NOT NULL);
+  CREATE TABLE IF NOT EXISTS Devices(digest TEXT PRIMARY KEY,studentId INTEGER REFERENCES Invitations(studentId) ON DELETE CASCADE,remote INTEGER);
+  CREATE TRIGGER IF NOT EXISTS revokeInactive AFTER UPDATE OF active ON Students WHEN NEW.active=0 BEGIN DELETE FROM Invitations WHERE studentId=NEW.id; END;
+  CREATE TABLE IF NOT EXISTS Dues(studentId INTEGER REFERENCES Students ON DELETE CASCADE,due TEXT NOT NULL,paymentId INTEGER UNIQUE REFERENCES Payments ON DELETE CASCADE,PRIMARY KEY(studentId,due));
+  CREATE TRIGGER IF NOT EXISTS detachPayment AFTER UPDATE OF studentId ON Payments WHEN OLD.studentId<>NEW.studentId BEGIN DELETE FROM Dues WHERE paymentId=OLD.id; END;
+  CREATE TABLE IF NOT EXISTS Notices(id INTEGER PRIMARY KEY AUTOINCREMENT,studentId INTEGER NOT NULL REFERENCES Students ON DELETE CASCADE,body TEXT NOT NULL,sent INTEGER NOT NULL,seen INTEGER DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS Routines(studentId INTEGER PRIMARY KEY REFERENCES Students ON DELETE CASCADE,summary TEXT NOT NULL);
+  PRAGMA user_version=3;`);
+  initLearning(db);
   return db;
 }
 export function row(db,table,key) {
@@ -96,13 +105,13 @@ export function storeRow(db,table,input,key=null,restoring=false) {
 }
 export function createLessons(db,p) {
   const weeks=num(p.weeks??1,1,12,true); one(weeks,[1,4,8,12]);
-  const first=date(p.date);
+  const first=date(p.date),interval=one(Number(p.interval??1),[1,2,3,4]);
   const days=weeks===1?[]:(p.days??[]).map(x=>num(x,0,6,true));
   if(weeks>1 && !days.length) fail('Tekrar için en az bir gün seçin.');
   const ids=[];
   for(let i=0;i<(weeks===1?1:weeks*7);i++) {
     const day=shift(first,i);
-    if(weeks===1 || days.includes(new Date(day+'T12:00:00').getDay())) ids.push(storeRow(db,'Lessons',{...p,date:day,status:'planned'}));
+    if(weeks===1 || Math.floor(i/7)%interval===0 && days.includes(new Date(day+'T12:00:00').getDay())) ids.push(storeRow(db,'Lessons',{...p,date:day,status:'planned'}));
   }
   return ids;
 }
@@ -132,7 +141,7 @@ export function snapshot(db) {
       earned:sum(done,l=>l.fee),paid:sum(receipts,p=>p.amount),
       balance:Math.round((sum(done.filter(l=>l.model==='single'),l=>l.fee)-sum(receipts.filter(p=>!p.credits),p=>p.amount))*100)/100};
   });
-  return {students,lessons,payments,homework,totals};
+  return {students,lessons,payments,homework,totals,dues:db.prepare('SELECT * FROM Dues ORDER BY due,studentId').all(),notices:all('Notices'),routines:db.prepare('SELECT * FROM Routines ORDER BY studentId').all()};
 }
 export function restore(db,backup) {
   if(backup?.version!==1 || backup.app!=='ders-defteri') fail('Ders Defteri sürüm 1 yedeği seçin.');
@@ -141,6 +150,13 @@ export function restore(db,backup) {
   db.transaction(()=>{
     db.exec('DELETE FROM Students');
     for(const [table,key] of sets) for(const r of backup.data[key]) storeRow(db,table,r,r.id,true);
+    importLearning(db,backup.data.learning);
+    for(const r of backup.data.dues||[]){
+      if(r.paymentId!=null&&row(db,'Payments',r.paymentId).studentId!==r.studentId)fail('Vade ve öğrenci eşleşmiyor.');
+      db.prepare('INSERT INTO Dues VALUES(?,?,?)').run(id(r.studentId),date(r.due),r.paymentId??null);
+    }
+    for(const r of backup.data.notices||[])db.prepare('INSERT INTO Notices VALUES(?,?,?,?,?)').run(id(r.id),id(r.studentId),str(r.body,true),id(r.sent),r.seen?1:0);
+    for(const r of backup.data.routines||[])db.prepare('INSERT INTO Routines VALUES(?,?)').run(id(r.studentId),str(r.summary,true));
     for(const s of backup.data.students)if(s.planner){
       if(typeof s.planner!=='object'||Array.isArray(s.planner))fail('Çizelge verisi geçersiz.');
       for(const [key,r] of Object.entries(s.planner)){
@@ -164,3 +180,27 @@ export function changePlan(db,id,body){
   })();
 }
 
+
+export function setDue(db,sid,due,paymentId=null){
+  const s=row(db,'Students',sid);
+  if(!due||s.nextPayment!==date(due)||due>localDate())fail('Ödeme tarihi değişti veya henüz gelmedi.');
+  if(paymentId!==null&&row(db,'Payments',paymentId).studentId!==s.id)fail('Öğrenci eşleşmiyor.');
+  if(db.prepare('SELECT paymentId FROM Dues WHERE studentId=? AND due=?').get(s.id,due)?.paymentId)fail('Bu vade için tahsilat zaten kaydedilmiş.');
+  db.prepare('INSERT INTO Dues VALUES(?,?,?) ON CONFLICT(studentId,due) DO UPDATE SET paymentId=excluded.paymentId').run(s.id,due,paymentId);
+}
+export function createRecord(db,table,input){
+  if(table==='Lessons')return {ids:createLessons(db,input)};
+  const key=storeRow(db,table,input);
+  if(table==='Payments'&&input.dueFor)setDue(db,input.studentId,input.dueFor,key);
+  if(table==='Students'&&input.schedule){
+    const p=input.schedule;
+    const ids=createLessons(db,{...p,studentId:key});
+    const label=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+    const days=[...new Set(ids.map(i=>label[new Date(row(db,'Lessons',i).date+'T12:00:00').getDay()]))];
+    const frequency=Number(p.weeks)===1?'Tek ders':Number(p.interval)>1?p.interval+' haftada bir':'Her hafta';
+    const summary=[p.subject.trim(),days.join(', '),p.start+'–'+p.end,frequency,ids.length+' ders'].join(' · ');
+    db.prepare('INSERT INTO Routines VALUES(?,?)').run(key,summary);
+    return {id:key,ids};
+  }
+  return {id:key};
+}

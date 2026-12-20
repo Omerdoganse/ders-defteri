@@ -31,6 +31,8 @@ public class MainActivity extends Activity {
         });
         browser.addJavascriptInterface(new Bridge(),"Defter");setContentView(browser);
         browser.loadUrl("file:///android_asset/index.html");
+        String remembered=getSharedPreferences("linked",MODE_PRIVATE).getString("code","");
+        if(state==null&&LinkedActivity.valid(remembered))startActivity(new Intent(this,LinkedActivity.class).putExtra("code",remembered));
     }
     private String reply(JSONObject value)throws Exception{return new JSONObject().put("ok",true).put("value",value).toString();}
     private String error(Exception e){JSONObject value=new JSONObject();try{value.put("ok",false).put("error",e.getMessage()==null?"İşlem tamamlanamadı.":e.getMessage());}catch(Exception ignored){}return value.toString();}
@@ -38,6 +40,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String call(String action,String json){
             synchronized(register){try{
                 JSONObject p=new JSONObject(json);
+                if(action.equals("connect")){
+                    String code=p.getString("code").trim().toUpperCase(java.util.Locale.ROOT);
+                    String[] parts=code.split("/",-1);
+                    Register.check(LinkedActivity.valid(parts[0])&&(parts.length==1||(parts.length==2&&parts[1].matches("P?[0-9]{1,9}[A-F0-9]{12}"))),"Android davetini veya bilgisayar bağlantı kodunu eksiksiz gir.");
+                    runOnUiThread(()->startActivity(new Intent(MainActivity.this,LinkedActivity.class).putExtra("code",code)));
+                    return reply(new JSONObject());
+                }
                 if(action.equals("share")||action.equals("receive")||action.equals("desktop")||action.equals("shareProgress")||action.equals("readProgress")){
                     Register.check(operation.isEmpty(),"Dosya seçimi zaten açık.");
                     if(action.equals("desktop"))register.teacher();

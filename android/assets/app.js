@@ -13,7 +13,7 @@ function api(action,obj={}){const r=JSON.parse(Defter.call(action,JSON.stringify
 function panel(title){const a=node('article');a.append(node('h2',title));view.append(a);return a;}
 function actions(parent){const a=node('div',undefined,'actions');parent.append(a);return a;}
 function field(key,label,type='text',value='',options=null){return {key,label,type,value,options};}
-const userField=()=>field('login','Kullanıcı adı');
+const userField=()=>field('login','E-posta veya eski kullanıcı adı');
 const passField=(key='password',label='Parola (en az 8 karakter)')=>field(key,label,'password');
 function edit(title,fields,onSave,save='Kaydet'){
   el('title').textContent=title;el('problem').textContent='';el('fields').replaceChildren();
@@ -24,7 +24,7 @@ function edit(title,fields,onSave,save='Kaydet'){
     input.required=true;input.value=f.value;
     if(f.type==='number'){input.min='0';input.step=['fee','rate','amount'].includes(f.key)?'0.01':'1';}
     if(f.type==='password'){input.minLength=8;input.maxLength=256;}
-    if(f.key==='login'){input.autocapitalize='none';input.spellcheck=false;input.pattern='[a-zA-Z0-9._\\-]{3,40}';input.placeholder='Örn. deniz01';}
+    if(f.key==='login'){input.autocapitalize='none';input.spellcheck=false;input.placeholder='E-posta veya eski kullanıcı adı';}
     label.append(input);el('fields').append(label);
   }
   form.querySelector('.primary').textContent=save;submit=onSave;dialog.showModal();
@@ -41,9 +41,12 @@ function receive(first){edit(first?'Öğrenci dosyasını aç':'Derslerimi günc
 ],p=>chooseFile('receive',p),'Dosya seç');}
 function welcome(){
   view.append(node('h1','Ders Defteri’ne giriş'));
+  const student=panel('Öğrenci ve veli girişi');
+  student.append(node('p','Öğretmeninden aldığın Android davetini gir. Bu telefon seni hatırlar.'),button('Kodla giriş yap',()=>edit('Öğrenci veya veli girişi',[field('code','Android daveti')],p=>api('connect',p),'Bağlan'),'primary'));
+  const linked=panel('Öğretmen girişi');
+  linked.append(node('p','Bilgisayardaki dersleri ve çizelgeyi canlı kullan. Telefondaki çevrimdışı kayıtlar ayrı kalır.'),button('Bilgisayara bağlan',()=>edit('Bilgisayara bağlan',[field('code','Yönetim Paneli → Android bağlantısı kodu')],p=>api('connect',p),'Bağlan'),'primary'));
   if(!session.mode){
-    const t=panel('Öğretmen');t.append(node('p','Bu telefon için öğretmen hesabını oluştur. Ardından öğrencilerini ve giriş bilgilerini ekleyebilirsin.'),button('Öğretmen hesabı oluştur',()=>edit('Öğretmen hesabı oluştur',[userField(),passField(),passField('repeat','Parolayı tekrar gir')],p=>{if(p.repeat!==p.password)throw Error('Parolalar eşleşmiyor.');api('setup',p);}), 'primary'));
-    const s=panel('Öğrenci');s.append(node('p','Öğretmeninden aldığın öğrenci dosyasını ve aktarım parolasını kullan. Kendi giriş parolanı bu telefonda belirleyeceksin.'),button('Öğrenci dosyamı aç',()=>receive(true)));
+    const t=panel('Çevrimdışı defter');t.append(node('p','Yalnızca bu telefonda çalışır. Öğrenci davetleri için bilgisayara bağlan.'),button('Çevrimdışı öğretmen kaydı',()=>edit('Çevrimdışı öğretmen kaydı',[field('login','E-posta','email'),passField()],p=>api('setup',p))));
   }else{
     if(session.mode==='teacher'){const t=panel('Öğretmen');t.append(button('Öğretmen girişi',()=>auth('teacher'),'primary'));}
     const s=panel('Öğrenci');s.append(node('p','Kendi derslerini, ödevlerini ve hesap özetini görüntüle.'),button('Öğrenci girişi',()=>auth('student'),'primary'));
@@ -61,11 +64,11 @@ function stage(level){
   return /ilkokul/.test(normalized)?'primary':/lise|yks|tyt|ayt/.test(normalized)?'high':/ortaokul|lgs/.test(normalized)?'middle':'';
 }
 function classField(level){const g=grade(level);return field('level','Sınıf','select',g?g+'. sınıf':'',[['','Sınıf seç'],...levels]);}
-function addStudent(){edit('Öğrenci ekle',[field('name','Ad soyad'),classField(),field('model','Ücretlendirme','text','single',[['single','Ders başı'],['package','Paket']]),field('rate','Ders veya paket ücreti (₺)','number','0'),field('packageSize','Paketteki ders sayısı','number','8'),userField(),passField('password','Öğrencinin giriş parolası')],p=>api('student',p));}
+function addStudent(){edit('Öğrenci ekle',[field('name','Ad soyad'),classField(),field('model','Ücretlendirme','text','single',[['single','Ders başı'],['package','Paket']]),field('rate','Ders veya paket ücreti (₺)','number','0'),field('packageSize','Paketteki ders sayısı','number','8')],p=>api('student',p));}
 function teachHome(){
   view.append(node('h1','Öğretmen paneli'));const a=actions(view);a.append(button('Öğrenci ekle',addStudent,'primary'));
   if(!data.students.length)a.append(button('Masaüstü yedeğini al',()=>chooseFile('desktop',{})));
-  const list=panel('Öğrenciler');const search=node('input');search.placeholder='Adla ara';search.setAttribute('aria-label','Öğrenci ara');list.append(search);
+  const list=panel('Öğrencilerim');const search=node('input');search.placeholder='Adla ara';search.setAttribute('aria-label','Öğrenci ara');list.append(search);
   const items=node('div');list.append(items);function fill(){items.replaceChildren();
     const matches=data.students.filter(s=>s.name.toLocaleLowerCase('tr').includes(search.value.toLocaleLowerCase('tr')));
     if(!matches.length)items.append(node('p','Öğrenci bulunamadı.'));
@@ -93,7 +96,7 @@ function profile(){
   const credits=ps.reduce((n,p)=>n+(p.credits||0),0)-done.filter(l=>l.model==='package').length;
   const metrics=node('div',undefined,'metrics');view.append(metrics);
   for(const [label,value] of [[balance<0?'Fazla ödeme':'Kalan borç',lira(Math.abs(balance)/100)],['Paket hakkı',credits]]){const span=node('span',label);span.append(node('b',value));metrics.append(span);}
-  if(teach){const ops=actions(view);ops.append(button('Sınıfı düzenle',()=>edit('Öğrenci sınıfı',[classField(s.level)],p=>api('level',{...p,studentId}))),button('Giriş bilgileri',()=>edit('Öğrenci girişini belirle',[userField(),passField('password','Yeni öğrenci parolası')],p=>api('access',{...p,studentId}))),
+  if(teach){const ops=actions(view);ops.append(button('Sınıfı düzenle',()=>edit('Öğrenci sınıfı',[classField(s.level)],p=>api('level',{...p,studentId}))),
     button('Öğrenci dosyası ver',()=>edit('Bu öğrenci için dosya hazırla',[passField('transfer','Öğrenciye ileteceğin aktarım parolası')],p=>chooseFile('share',{...p,studentId}),'Dosyayı kaydet')));}
   else if(session.mode==='student')actions(view).append(button('Dosyadan güncelle',()=>receive(false)));
   const tabs=actions(view);tabs.classList.add('profile-tabs');

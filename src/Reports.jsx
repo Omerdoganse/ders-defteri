@@ -1,3 +1,4 @@
+import {Dues} from './Updates';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -140,7 +141,7 @@ function matches(row, studentId, month) {
   return (!studentId || row.studentId === Number(studentId)) && (!month || row.date.startsWith(month));
 }
 
-export function Finance({ data, open, remove }) {
+export function Finance({ data, open, remove, request, refresh }) {
   const [studentId, setStudent] = useState('');
   const [month, setMonth] = useState('');
   const [receiptId, setReceipt] = useState(null);
@@ -157,6 +158,7 @@ export function Finance({ data, open, remove }) {
       ['Bekleyen bakiye', currency.format(sum(totals, row => Math.max(0, row.balance))), CircleDollarSign],
       ['Toplam tahsilat', currency.format(sum(data.payments, row => row.amount)), Banknote],
     ]}/>
+    <Dues {...{data,open,request,refresh,studentId}}/>
     <section className="card fin-section"><div className="fin-heading"><h2>Tahsilat geçmişi</h2>
       <Filters {...{ students: data.students, studentId, setStudent, month, setMonth }}/></div>
       <PaymentTable payments={selected} names={names} actions={item => <div className="fin-actions">

@@ -139,6 +139,10 @@
       root.append(output);program(root,first);if(scope==='month')compareMonths(root,first);goals(root,first);
     }
     render();
+    return next=>{
+      if(busy||document.querySelector('dialog.plan-dialog[open]')||root.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;
+      if(JSON.stringify(next)!==JSON.stringify(records)){records=next;render();}
+    };
   };
 })();
 

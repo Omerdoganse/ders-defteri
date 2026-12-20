@@ -8,8 +8,10 @@ test('Yerel API: CRUD, çakışma, ders sonu, paket ve yedek',async t=>{
   const db=openDB(':memory:');const server=api(db).listen(0,'127.0.0.1');
   await new Promise(r=>server.once('listening',r));t.after(()=>{server.close();db.close();});
   const prefix='http://127.0.0.1:'+server.address().port+'/api/';
+  const setup=await fetch(prefix+'admin/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'demo@example.test',password:'deneme-test'})});
+  const cookie=setup.headers.get('set-cookie').split(';')[0];
   async function req(path,method='GET',body,expected=200){
-    const res=await fetch(prefix+path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    const res=await fetch(prefix+path,{method,headers:{cookie,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
     const out=await res.json();assert.equal(res.status,expected,JSON.stringify(out));return out;
   }
   const student=await req('students','POST',{name:'Deniz',rate:600},201);

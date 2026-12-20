@@ -1,6 +1,7 @@
+import {installLearning,feed,exportLearning} from './learning.js';
 import express from 'express';
 import {createServer as createVite} from 'vite';
-import {openDB,entities,storeRow,createLessons,complete,restore,snapshot,row,changePlan} from './db.js';
+import {openDB,entities,storeRow,createRecord,setDue,complete,restore,snapshot,row,changePlan} from './db.js';
 import {seed} from './seed.js';
 import {installAdmin} from './admin.js';
 import {fileURLToPath} from 'node:url';
@@ -10,40 +11,87 @@ export function api(db) {
   const app=express();
   app.disable('x-powered-by');
   app.use((req,res,next)=>{
+    if(req.socket.encrypted){
+      if(req.headers.origin||!req.path.startsWith('/api/'))return res.sendStatus(403);
+      return next();
+    }
     let origin;
     try { origin=req.headers.origin && new URL(req.headers.origin).host; } catch { return res.sendStatus(403); }
     if(!['127.0.0.1','localhost','[::1]'].includes(req.hostname) || (origin && origin!==req.headers.host)) return res.sendStatus(403);
     next();
   });
-  app.use('/api',express.json({limit:'32mb'}),(req,res,next)=>{
+  const parse=express.json({limit:'32mb'});
+  app.use('/api',(req,res,next)=>req.path==='/restore'?next():parse(req,res,next),(req,res,next)=>{
     res.set('Cache-Control','no-store');
     if(['POST','PUT'].includes(req.method) && !req.is('application/json')) return res.status(415).json({error:'JSON isteği gerekli.'});
     next();
   });
   installAdmin(app,db);
+  installLearning(app);
   app.get('/api/planner/:id',(req,res)=>{
-    row(db,'Students',req.params.id);
-    res.json(JSON.parse(db.prepare('SELECT data FROM StudyPlan WHERE studentId=?').get(req.params.id)?.data||'{}'));
+    row(req.db,'Students',req.params.id);
+    res.json(JSON.parse(req.db.prepare('SELECT data FROM StudyPlan WHERE studentId=?').get(req.params.id)?.data||'{}'));
   });
-  app.put('/api/planner/:id',(req,res)=>res.json(changePlan(db,req.params.id,req.body)));
-  app.get('/api/data',(_req,res)=>res.json(snapshot(db)));
-  app.get('/api/backup',(_req,res)=>{
-    const {totals,...data}=snapshot(db);
+  app.put('/api/planner/:id',(req,res)=>res.json(changePlan(req.db,req.params.id,req.body)));
+  const active=new Map();
+  app.post('/api/presence',(req,res)=>{
+    if(!req.user.sid)return res.sendStatus(403);
+    const {device,remote}=req.user;
+    if(req.body.active)active.set(device,{time:Date.now(),remote});
+    else active.delete(device);
+    res.json({ok:true});
+  });
+  app.post('/api/notices',(req,res)=>{
+    const {id,active}=row(req.db,'Students',req.body.studentId);
+    const text=String(req.body.body||'').trim();
+    if(!active||!text||text.length>500)throw Error('Aktif öğrenci seç ve en fazla 500 karakterlik bir mesaj yaz.');
+    req.db.prepare('INSERT INTO Notices(studentId,body,sent) VALUES(?,?,?)').run(id,text,Date.now());
+    res.status(201).json({ok:true});
+  });
+  app.post('/api/notices/:id',(req,res)=>{
+    const result=req.db.prepare('UPDATE Notices SET seen=1 WHERE studentId=? AND id=?').run(req.user.sid,req.params.id);
+    if(!result.changes)throw Error('Bildirim bulunamadı.');
+    res.json({ok:true});
+  });
+  app.post('/api/dues/:id',(req,res)=>{
+    setDue(req.db,req.params.id,req.body.due,req.body.paymentId??null);
+    res.json({ok:true});
+  });
+  app.get('/api/data',(req,res)=>{
+    const data=snapshot(req.db),sid=req.user.sid;
+    const learning=feed(req.db,req.user);
+    if(!sid){
+      for(const [key,v] of active)if(Date.now()-v.time>20000)active.delete(key);
+      const online={};
+      for(const {digest,studentId} of req.db.prepare('SELECT digest,studentId FROM Devices').all()){
+        const live=active.get(digest);
+        if(live)online[studentId]=live.remote?'phone':online[studentId]||'web';
+      }
+      return res.json({...data,online,learning,platform:req.platform.staff(req.user.tid)});
+    }
+    const {name,level,planner}=data.students.find(s=>s.id===sid);
+    const own=k=>data[k].filter(r=>r.studentId===sid);
+    const clean=({note,...r})=>r;
+    res.json({learning,notices:req.user.parent?[]:own('notices'),routines:own('routines'),students:[{id:sid,name,level,planner}],lessons:own('lessons').map(clean),payments:own('payments').map(clean),homework:own('homework'),totals:own('totals')});
+  });
+  app.get('/api/backup',(req,res)=>{
+    const {totals,...data}=snapshot(req.db);
+    data.learning=exportLearning(req.db);
     res.attachment('ders-defteri.json').json({app:'ders-defteri',version:1,data});
   });
-  app.post('/api/restore',(req,res)=>{ restore(db,req.body); res.json({ok:true}); });
-  app.post('/api/lessons/:id/complete',(req,res)=>res.json({id:db.transaction(()=>complete(db,req.params.id,req.body))()}));
+  app.post('/api/restore',express.json({limit:'192mb'}),(req,res)=>{ restore(req.db,req.body); res.json({ok:true}); });
+  app.post('/api/lessons/:id/complete',(req,res)=>res.json({id:req.db.transaction(()=>complete(req.db,req.params.id,req.body))()}));
   for(const table of Object.values(entities)) {
     const path='/api/'+table.toLowerCase();
-    app.get(path,(_req,res)=>res.json(db.prepare('SELECT * FROM '+table+' ORDER BY id').all()));
-    app.get(path+'/:id',(req,res)=>res.json(row(db,table,req.params.id)));
-    app.post(path,(req,res)=>res.status(201).json(db.transaction(()=>table==='Lessons'?{ids:createLessons(db,req.body)}:{id:storeRow(db,table,req.body)})()));
+    app.get(path,(req,res)=>res.json(req.db.prepare('SELECT * FROM '+table+' ORDER BY id').all()));
+    app.get(path+'/:id',(req,res)=>res.json(row(req.db,table,req.params.id)));
+    app.post(path,(req,res)=>res.status(201).json(req.db.transaction(()=>createRecord(req.db,table,req.body))()));
     app.put(path+'/:id',(req,res)=>{
       const {completing,...input}=req.body;
-      res.json({id:storeRow(db,table,input,req.params.id)});
+      res.json({id:storeRow(req.db,table,input,req.params.id)});
     });
     app.delete(path+'/:id',(req,res)=>{
-      row(db,table,req.params.id); db.prepare('DELETE FROM '+table+' WHERE id=?').run(req.params.id); res.json({ok:true});
+      row(req.db,table,req.params.id); req.db.prepare('DELETE FROM '+table+' WHERE id=?').run(req.params.id); res.json({ok:true});
     });
   }
   app.use('/api',(_req,res)=>res.status(404).json({error:'Adres bulunamadı.'}));

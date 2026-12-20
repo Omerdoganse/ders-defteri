@@ -24,4 +24,9 @@ ders-defteri-yedek*.json
 ders-defteri-ogrenci*.json
 ders-defteri-ilerleme*.json
 Ders-Defteri-Proje-Sunumu.pptx
+android/assets/linked/
 
+windows/bin/
+windows/obj/
+proje-konumu.txt
+*.lnk

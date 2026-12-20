@@ -25,7 +25,7 @@ final class Register {
     void teacher()throws Exception{check("teacher".equals(role),"Öğretmen girişi gerekli.");}
     void logout(){role="";owner=0;}
     static void check(boolean test,String msg)throws Exception{if(!test)throw new Exception(msg);}
-    static String login(String value)throws Exception{String key=value.trim().toLowerCase(Locale.ROOT);check(key.matches("[a-z0-9._-]{3,40}"),"Kullanıcı adı 3–40 karakter olmalı. İngilizce harf, rakam, nokta, tire kullanabilirsin.");return key;}
+    static String login(String value)throws Exception{String key=value.trim().toLowerCase(Locale.ROOT);check((key.matches("[a-z0-9._-]{3,40}")||android.util.Patterns.EMAIL_ADDRESS.matcher(key).matches()),"Kullanıcı adı 3–40 karakter olmalı. İngilizce harf, rakam, nokta, tire kullanabilirsin.");return key;}
     static String needed(JSONObject p,String key)throws Exception{String v=p.optString(key,"").trim();check(!v.isEmpty()&&v.length()<=4000,"Zorunlu alan eksik veya çok uzun.");return v;}
     static double money(JSONObject p,String key)throws Exception{BigDecimal d=new BigDecimal(p.getString(key)).stripTrailingZeros();check(d.signum()>=0&&d.scale()<=2&&d.doubleValue()<=1e9,"Tutar geçersiz.");return d.doubleValue();}
     JSONObject session()throws Exception{return new JSONObject().put("role",role).put("mode",mode()).put("owner",owner);}
@@ -94,8 +94,8 @@ final class Register {
             String name=needed(p,"name");long sid=Long.parseLong(scalar("SELECT COALESCE(MAX(id),0)+1 FROM students"));
             JSONObject s=new JSONObject().put("id",sid).put("name",name).put("level",p.optString("level")).put("model",p.optString("model","single")).put("packageSize",p.optInt("packageSize",8)).put("rate",money(p,"rate"));
             check(Arrays.asList("single","package").contains(s.getString("model"))&&s.getInt("packageSize")>0,"Ücret modeli geçersiz.");
-            insert("students",s);account(sid,p);
-        }else if(action.equals("access")){long sid=p.getLong("studentId");student(sid);account(sid,p);}
+            insert("students",s);
+        }
         else if(action.equals("level")){
             long sid=p.getLong("studentId");JSONObject s=student(sid);
             String level=needed(p,"level");

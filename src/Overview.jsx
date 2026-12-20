@@ -69,7 +69,7 @@ export function Dashboard({data,open,save,go}) {
   const soon = key(addDays(today,7));
   const alerts = students.map(student=>({
     student, account:totals.find(t=>t.studentId===student.id) || {balance:0,credits:0},
-    due:student.nextPayment && student.nextPayment<=soon ? student.nextPayment : ''
+    due:student.nextPayment && !data.dues.some(d=>d.studentId===student.id&&d.due===student.nextPayment&&d.paymentId) && student.nextPayment<=soon ? student.nextPayment : ''
   }))
     .filter(({student,account,due})=>due || account.balance>0 || (student.active!==0 && student.active!==false && student.model==='package' && account.credits<=1))
     .sort((a,b)=>(a.due || '9999').localeCompare(b.due || '9999') || b.account.balance-a.account.balance);
