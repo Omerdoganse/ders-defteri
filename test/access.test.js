@@ -156,17 +156,17 @@ test('Sahip girişi, kullanım sayıları, öğretmen durdurma ve etkinleştirme
   assert.equal(stats.teachers[0].students,1);
   assert.ok(!JSON.stringify(stats).includes('Hidden'));
   await call(teacher,'students/1',{rate:500.10},'PUT');
-  for(const day of ['2026-12-01','2026-12-31','2027-01-01','2027-01-02','2027-01-03']){
+  for(const day of ['2025-12-01','2025-12-31','2026-01-01','2026-01-02','2026-01-03']){
     const {ids}=await call(teacher,'lessons',{studentId:1,date:day,start:'10:00',end:'11:00',subject:'Test'}).then(r=>r.json());
-    if(day<='2027-01-01')await call(teacher,'lessons/'+ids[0]+'/complete',{topic:'Test',rating:4});
-    if(day==='2027-01-03')await call(teacher,'lessons/'+ids[0],{status:'cancelled'},'PUT');
+    if(day<='2026-01-01')await call(teacher,'lessons/'+ids[0]+'/complete',{topic:'Test',rating:4});
+    if(day==='2026-01-03')await call(teacher,'lessons/'+ids[0],{status:'cancelled'},'PUT');
   }
-  await call(teacher,'payments',{studentId:1,amount:400,date:'2027-01-01'});
+  await call(teacher,'payments',{studentId:1,amount:400,date:'2026-01-01'});
   const income=async period=>(await call(owner,'owner/'+period).then(r=>r.json())).teachers[0].income;
-  assert.deepEqual(await income('202612'),{gross:100020,commission:5002,net:95018,monthLessons:2,collected:0});
-  assert.deepEqual(await income('202701'),{gross:50010,commission:2501,net:47509,monthLessons:1,collected:40000});
-  assert.equal((await call(teacher,'owner/202701')).status,403);
-  assert.equal((await call(owner,'owner/202713')).status,400);
+  assert.deepEqual(await income('202512'),{gross:100020,commission:5002,net:95018,monthLessons:2,collected:0});
+  assert.deepEqual(await income('202601'),{gross:50010,commission:2501,net:47509,monthLessons:1,collected:40000});
+  assert.equal((await call(teacher,'owner/202601')).status,403);
+  assert.equal((await call(owner,'owner/202613')).status,400);
   assert.equal((await call(owner,'owner/1',{enabled:false},'PUT')).status,200);
   for(const c of [teacher,student])assert.equal((await call(c,'data')).status,403);
   assert.equal((await call('','admin/login',info)).status,403);

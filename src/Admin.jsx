@@ -1,4 +1,5 @@
 import {Access} from './Access';
+import {Grid} from './Grid';
 import React,{useEffect,useState} from 'react';
 import {ShieldCheck,LogOut} from 'lucide-react';
 
@@ -11,7 +12,7 @@ async function api(path,method='GET',body){
 
 export function Admin({data,refresh,request}){
   const [session,setSession]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
-  const [busy,setBusy]=useState(false),[filter,setFilter]=useState('');
+  const [busy,setBusy]=useState(false);
   const load=()=>api('session').then(setSession);
   useEffect(()=>{load().catch(e=>setError(e.message))},[]);
   async function act(fn){
@@ -28,6 +29,12 @@ export function Admin({data,refresh,request}){
       form.reset();setNotice(action==='password'?'Parola güncellendi.':'Yönetici oturumu açıldı.');
     });
   }
+  async function toggle(s){
+    const today=new Date().toLocaleDateString('sv-SE');
+    const upcoming=data.lessons.filter(l=>l.studentId===s.id&&['planned','postponed'].includes(l.status)&&l.date>=today).length;
+    if(s.active&&!confirm(s.name+' pasife alınsın mı? Öğrenci ve veli erişimi kapanır.'+(upcoming?' Bugünden itibaren planlı '+upcoming+' ders iptal edilir.':'')))return;
+    await act(async()=>{await api('students/'+s.id,'PUT',{active:s.active?0:1});await refresh();setNotice(s.name+' için durum güncellendi.')});
+  }
   const password=(name,label,existing=false)=><label className="field">{label}<input name={name} type="password" required minLength={existing?1:8} maxLength="256" autoComplete={existing?'current-password':'new-password'}/></label>;
   return <section className="admin-view"><header className="page-head"><h1>Yönetim Paneli</h1>
     {session?.authenticated&&<button className="btn" disabled={busy} onClick={()=>act(async()=>{await api('logout','POST',{});location.reload()})}><LogOut size={16}/> Çıkış yap</button>}</header>
@@ -40,10 +47,12 @@ export function Admin({data,refresh,request}){
       <button className="btn primary" disabled={busy}>{session.configured?'Giriş yap':'Hesabı oluştur'}</button></form>:<>
       <Access {...{data,request}}/>
       <div className="admin-metrics">{[['Öğrenci',data.students],['Ders',data.lessons],['Tahsilat',data.payments],['Ödev',data.homework]].map(([label,items])=><div className="card" key={label}><span>{label}</span><strong>{items.length}</strong></div>)}</div>
-      <div className="card admin-block"><h2>Öğrenci durumları</h2><input aria-label="Öğrenci ara" placeholder="Öğrenci ara" value={filter} onChange={e=>setFilter(e.target.value)}/>
-      <div className="table-wrap"><table><thead><tr><th>Öğrenci</th><th>Durum</th><th>İşlem</th></tr></thead><tbody>{data.students.filter(s=>s.name.toLocaleLowerCase('tr').includes(filter.toLocaleLowerCase('tr'))).map(s=><tr key={s.id}><td>{s.name}</td><td>{s.active?'Aktif':'Pasif'}</td><td><button disabled={busy} className="btn" onClick={()=>act(async()=>{
-        await api('students/'+s.id,'PUT',{active:s.active?0:1});await refresh();setNotice(s.name+' için durum güncellendi.');
-      })}>{s.active?'Pasife al':'Aktife al'}</button></td></tr>)}</tbody></table></div></div>
+      <div className="card admin-block"><h2>Öğrenci durumları</h2>
+      <Grid rows={data.students} search empty="Öğrenci bulunmuyor." columns={[
+        {dataField:'name',caption:'Öğrenci'},
+        {dataField:'active',caption:'Durum',dataType:'string',customizeText:({value})=>value?'Aktif':'Pasif',allowSearch:false,hidingPriority:0},
+        {name:'action',caption:'İşlem',hidingPriority:1,cellRender:({data:s})=><button disabled={busy} className="btn" onClick={()=>toggle(s)}>{s.active?'Pasife al':'Aktife al'}</button>}
+      ]}/></div>
       <details className="card admin-block"><summary>Öğretmen parolasını değiştir</summary><form className="admin-login" onSubmit={credentials}>{password('current','Mevcut parola',true)}{password('password','Yeni parola')}{password('repeat','Yeni parolayı tekrar gir')}<button disabled={busy} className="btn primary">Parolayı güncelle</button></form></details>
     </>}</section>;
 }

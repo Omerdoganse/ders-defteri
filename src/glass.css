@@ -41,7 +41,7 @@ body button:active,body a.btn:active,.nav-link:active{transform:scale(.955)}
 .bubble.student{background:var(--accent-bg);margin-left:6%}.bubble.teacher{margin-right:6%}
 .bubble .btn{justify-self:start;white-space:normal;max-width:100%;word-break:break-word}
 .face,.mini-face{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--glass-line)}.mini-face{width:32px;height:32px}
-.trend{height:210px;min-width:0;width:100%;margin-top:10px}
+.trend{height:210px;min-width:0;width:100%;margin-top:10px}.trend>*{width:100%}
 .owner-shell .terms{flex:1 0 100%;padding:12px 16px;box-shadow:none;background:#f6eae3;border:0}
 .owner-shell .bubble{background:#fff9f4;margin-top:12px}
 .owner-shell textarea{background:#fff;color:#474329;max-width:100%}
@@ -50,7 +50,7 @@ body button:active,body a.btn:active,.nav-link:active{transform:scale(.955)}
 .pupil.primary{font-size:1.08rem;--accent-bg:#ffd5e8}.primary.pupil .card{border-radius:32px;border-bottom:5px solid #fc75b4}
 .primary.pupil .studio-tabs button{font-size:1.04rem;padding:12px 16px}
 .pupil.middle .studio-tabs{background:var(--panel);padding:10px;border-radius:22px}
-.high.pupil .page-head{background:#474329;color:#fff7ef;padding:22px;border-radius:26px}.high.pupil .page-head small{color:#ffafd4}
+.high.pupil .page-head{background:#474329;color:#fff7ef;padding:22px;border-radius:26px}.high.pupil .page-head small{color:#ffafd4}.high.pupil .page-head .btn{color:var(--ink)}
 .pupil.high .card{border-radius:16px}.pupil.high .timer{font-family:monospace}
 .pupil.parent .page-head{border-bottom:1px solid var(--line);padding-bottom:16px}
 .entry .role-choice button{min-width:0;gap:4px}

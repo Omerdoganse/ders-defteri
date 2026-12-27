@@ -150,7 +150,12 @@ public class LinkedActivity extends Activity {
         runOnUiThread(()->{if(!isDestroyed())browser.evaluateJavascript("window.linkReply("+id+","+status+","+JSONObject.quote(data)+")",null);});
     }
     @Override protected void onStop(){super.onStop();stopped=System.currentTimeMillis();}
-    @Override protected void onResume(){super.onResume();if(stopped>0&&System.currentTimeMillis()-stopped>300000)finish();}
+    @Override protected void onResume(){
+        super.onResume();
+        // Öğretmen oturumu 5 dakika arka planda kalınca kapanır. Öğrenci ve veli bu cihazda hatırlanır.
+        boolean remembered=connection!=null&&connection.equals(memory.getString("code",""));
+        if(stopped>0&&System.currentTimeMillis()-stopped>300000&&!remembered)finish();
+    }
     @Override protected void onDestroy(){worker.shutdownNow();if(browser!=null)browser.destroy();super.onDestroy();}
 }
 

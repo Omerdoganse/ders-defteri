@@ -1,0 +1,17 @@
+/* DevExtreme renkleri uygulamanın paletinden (glass.css) gelir; açık ve koyu mod birlikte değişir. */
+:root{
+  --dx-accent-color:#474329;
+  --dxds-color-bg:var(--solid);
+  --dxds-color-bg-canvas:var(--solid);
+  --dxds-color-bg-high:var(--solid);
+  --dxds-color-bg-hovered:var(--soft);
+  --dxds-color-content:var(--ink);
+  --dxds-color-content-subtle:var(--muted);
+  --dxds-color-content-subtler:var(--muted);
+  --dxds-color-content-primary:var(--accent);
+  --dxds-color-border:var(--line);
+  --dxds-color-border-subtle:var(--line);
+  --dxds-color-border-subtler:var(--line);
+}
+:root.dark{--dx-accent-color:#fc75b4}
+@media(max-width:720px){.dx-datagrid .dx-row>td{padding-left:8px;padding-right:8px}}

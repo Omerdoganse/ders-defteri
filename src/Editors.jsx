@@ -102,8 +102,7 @@ export function Students({ data, open, request, refresh }) {
 
 import StudyPlanner from './StudyPlanner';
 
-export function StudentDetail({ student, data, open, remove }) {
-  const [tab, setTab] = useState("lessons");
+export function StudentDetail({ student, data, open, remove, tab = "lessons", setTab }) {
   const [error, setError] = useState("");
   const own = rows => rows.filter(row => same(row.studentId, student.id)).sort(latest);
   const lessons = own(data.lessons);
@@ -111,6 +110,7 @@ export function StudentDetail({ student, data, open, remove }) {
   const paymentRows = own(data.payments);
   const tasks = own(data.homework);
   const totals = data.totals.find(t => same(t.studentId, student.id)) || {};
+  const today = localDate();
   const openNew = type => open({ type, studentId: student.id });
   const onRemove = async (type, id) => {
     setError("");
@@ -120,7 +120,7 @@ export function StudentDetail({ student, data, open, remove }) {
     <div className="dd-metrics"><div className="dd-metric"><small>Kalan ders kredisi</small><b>{totals.credits || 0} ders</b></div><div className="dd-metric"><small>{totals.balance < 0 ? "Fazla ödeme" : "Ödenecek bakiye"}</small><b>{money(Math.abs(totals.balance || 0))}</b></div><div className="dd-metric"><small>Tamamlanan ders</small><b>{done.length}</b></div></div>
     <div className="dd-block"><strong>{modelText(student.model)} · {money(student.rate)}</strong><span className="dd-small">{(student.active ?? 1) ? "Aktif öğrenci" : "Pasif öğrenci"}{student.nextPayment && " · Sonraki ödeme " + friendlyDate(student.nextPayment)}</span><span className="dd-small">{[student.parent, student.phone].filter(Boolean).join(" · ") || "Veli iletişimi girilmemiş."}</span>{student.notes && <p className="dd-copy">{student.notes}</p>}</div>
     <div className="dd-tabs">{[["planner","Çalışma çizelgesi"],["lessons", "Dersler"], ["topics","Konular"],["homework","Ödevler"],["payments","Ödemeler"]].map(([key,label]) => <button type="button" key={key} aria-pressed={tab === key} className={'dd-tab' + (tab === key ? ' active' : '')} onClick={() => setTab(key)}>{label}</button>)}</div>
-    {tab === "lessons" && <div className="dd-block"><div className="dd-toolbar"><h3>Ders geçmişi ve program</h3><Action icon={Plus} onClick={() => openNew("lesson")}>Ders ekle</Action></div>{lessons.map(l => <div className="dd-row" key={l.id}><div><strong>{l.subject}</strong><small>{friendlyDate(l.date)} · {l.start}–{l.end} · {lessonStates[l.status]}</small></div><div className="dd-tools">{["planned","postponed"].includes(l.status) && <Action icon={Check} onClick={() => open({type:"complete",item:l})}>Tamamla</Action>}<RowTools type="lesson" row={l} open={open} remove={onRemove}/></div></div>)}{!lessons.length && <Empty>Ders kaydı yok.</Empty>}</div>}
+    {tab === "lessons" && <div className="dd-block"><div className="dd-toolbar"><h3>Ders geçmişi ve program</h3>{!!(student.active ?? 1) && <Action icon={Plus} onClick={() => openNew("lesson")}>Ders ekle</Action>}</div>{lessons.map(l => <div className="dd-row" key={l.id}><div><strong>{l.subject}</strong><small>{friendlyDate(l.date)} · {l.start}–{l.end} · {lessonStates[l.status]}</small></div><div className="dd-tools">{["planned","postponed"].includes(l.status) && l.date <= today && <Action icon={Check} onClick={() => open({type:"complete",item:l})}>Tamamla</Action>}<RowTools type="lesson" row={l} open={open} remove={onRemove}/></div></div>)}{!lessons.length && <Empty>Ders kaydı yok.</Empty>}</div>}
     {tab === "planner" && <StudyPlanner id={student.id}/>}
     {tab === "topics" && <div className="dd-block"><h3>İşlenen konular ve kazanımlar</h3>{done.map(l => <div className="dd-row" key={l.id}><div><strong>{l.topic || l.subject}</strong><small>{friendlyDate(l.date)} · {l.subject}{l.rating ? " · " + l.rating + "/5 yıldız" : ""}</small>{l.note && <p className="dd-copy">{l.note}</p>}</div><Action icon={Pencil} onClick={() => open({type:"complete",item:l})}>Düzenle</Action></div>)}{!done.length && <Empty>Tamamlanmış ders bulunmuyor.</Empty>}</div>}
     {tab === "homework" && <div className="dd-block"><div className="dd-toolbar"><h3>Ödev ve teslim takibi</h3><Action icon={Plus} onClick={() => openNew("homework")}>Ödev ekle</Action></div>{tasks.map(h => <div className="dd-row" key={h.id}><div><strong>{h.title}</strong><small>Teslim {friendlyDate(h.due)} · {taskStates[h.status]}</small></div><RowTools type="homework" row={h} open={open} remove={onRemove}/></div>)}{!tasks.length && <Empty>Ödev kaydı yok.</Empty>}</div>}
@@ -132,7 +132,7 @@ export function StudentDetail({ student, data, open, remove }) {
 function initialForm(editor, data) {
   const item = editor.item || {};
   const today = editor.date || localDate();
-  const studentId = item.studentId || editor.studentId || data.students[0]?.id || "";
+  const studentId = item.studentId || editor.studentId || (data.students.find(s => s.active ?? 1) || data.students[0])?.id || "";
   const student = data.students.find(s => same(s.id, studentId));
   const date = item.date || today;
   const day = new Date(date + "T12:00:00").getDay();
@@ -141,7 +141,7 @@ function initialForm(editor, data) {
       return { date,subject:"",start:"17:00",end:"18:00",weeks:4,days:[day],interval:1, name:"", level:"", school:"", parent:"", phone:"", model:"single", rate:"", packageSize:8, notes:"", ...item, active:item.active ?? 1, nextPayment:item.nextPayment ?? "" };
     case "lesson":
     case "reschedule":
-      return { subject:"", date, start:"17:00", end:"18:00", studentId, status:"planned", ...item, weeks:1, days:[day] };
+      return { subject:"", date, start:editor.start || "17:00", end:editor.end || "18:00", studentId, status:"planned", ...item, weeks:1, days:[day] };
     case "payment":
       return { studentId, date, dueFor:editor.dueFor, amount: editor.amount ?? (student?.model === "package" ? student.rate : ""), method:"cash", credits: student?.model === "package" ? student.packageSize : 0, note:"", ...item };
     case "complete": {
@@ -174,14 +174,20 @@ function EntryForm({ editor, data, save, close }) {
   const forStudent = data.students.find(s => same(s.id,form.studentId || item?.studentId));
   const previous = data.homework.find(h => same(h.id,form.previousId));
   const lessonRows = data.lessons.filter(l => same(l.studentId,form.studentId)).sort(latest);
+  // Pasif öğrenciye yalnızca tahsilat eklenir. Düzenlenen kaydın öğrencisi pasif olsa da listede kalır.
+  const choices = data.students.filter(s => (s.active ?? 1) || type === "payment" || same(s.id,item?.studentId ?? editor.studentId));
+  const waiting = type === "student" && !isNew ? data.lessons.filter(l => same(l.studentId,item.id) && l.status !== "done") : [];
+  const upcoming = waiting.filter(l => l.status !== "cancelled" && l.date >= localDate());
+  const newTariff = ["model","rate","packageSize"].some(k => !same(form[k],item?.[k]));
+  const hasFiles = type === "homework" && !isNew && data.learning.some(r => same(r.task,item.id));
   const changeStudent = e => {
     const studentId = Number(e.target.value);
     const chosen = data.students.find(s => same(s.id,studentId));
-    setForm(f => ({ ...f, studentId, ...(type === "homework" ? {lessonId:""} : {}),
+    setForm(f => ({ ...f, studentId, ...(type === "homework" ? {lessonId:""} : type === "lesson" ? {fee:item?.fee} : {}),
       ...(type === "payment" && isNew ? { credits:chosen?.model === "package" ? chosen.packageSize : 0, amount:chosen?.model === "package" ? chosen.rate : "" } : {}) }));
   };
-  const people = <Field wide label="Öğrenci"><select value={form.studentId ?? ""} required disabled={!!editor.dueFor || (type === "lesson" && item?.status === "done")} onChange={changeStudent}>
-    <option value="" disabled>Öğrenci seç</option>{data.students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>;
+  const people = <Field wide label="Öğrenci"><select value={form.studentId ?? ""} required disabled={!!editor.dueFor || hasFiles || (type === "lesson" && item?.status === "done")} onChange={changeStudent}>
+    <option value="" disabled>Öğrenci seç</option>{choices.map(s => <option key={s.id} value={s.id}>{s.name}{(s.active ?? 1) ? "" : " (pasif)"}</option>)}</select></Field>;
   const submit = async e => {
     e.preventDefault();
     if (busy) return;
@@ -196,7 +202,7 @@ function EntryForm({ editor, data, save, close }) {
         if (form.end <= form.start) throw Error("Bitiş saati başlangıçtan sonra olmalı.");
         if (!form.subject.trim()) throw Error("Ders adını gir.");
         if (Number(form.weeks) > 1 && !form.days.length) throw Error("Tekrar için en az bir gün seç.");
-        await save("lesson",{...form,subject:form.subject.trim(),studentId:Number(form.studentId),weeks:Number(form.weeks),
+        await save("lesson",{...form,fee:isNew || same(form.fee,item.fee) ? undefined : form.fee,subject:form.subject.trim(),studentId:Number(form.studentId),weeks:Number(form.weeks),
           status:type === "reschedule" ? "postponed" : form.status},item?.id);
       } else if (type === "payment") {
         await save(type,{...form,studentId:Number(form.studentId),credits:Number(form.credits || 0),amount:Number(form.amount)},item?.id);
@@ -207,7 +213,7 @@ function EntryForm({ editor, data, save, close }) {
           await save("complete",{...form,...summary,title:form.title.trim(),due:form.title.trim() ? form.due : "",
             previousId:form.previousId && form.previousStatus !== "pending" ? Number(form.previousId) : null},item.id);
         } else {
-          await save("lesson",{...item,...summary},item.id);
+          await save("lesson",summary,item.id);
         }
       } else if (type === "homework") {
         if (!form.title.trim()) throw Error("Ödev açıklamasını gir.");
@@ -227,7 +233,9 @@ function EntryForm({ editor, data, save, close }) {
       <Field label="Ücretlendirme"><select {...control("model")}><option value="single">Ders başı</option><option value="package">Peşin paket</option></select></Field>
       {input("rate",form.model === "package" ? "Paket ücreti (₺)" : "Ders başı ücret (₺)",{type:"number",min:0,step:"0.01",required:true})}
       {form.model === "package" && input("packageSize","Paket ders sayısı",{type:"number",min:1,step:1,required:true})}
+      {newTariff && waiting.length > 0 && <small className="dd-span dd-small">Tamamlanmamış {waiting.length} ders yeni ücrete geçer. Tamamlanan dersler değişmez.</small>}
       <Field label="Öğrenci durumu"><select {...control("active")}><option value="1">Aktif</option><option value="0">Pasif</option></select></Field>
+      {same(form.active,0) && !!item?.active && upcoming.length > 0 && <small className="dd-span dd-small">Kaydedince bugünden itibaren planlı {upcoming.length} ders iptal edilir ve saatleri boşalır.</small>}
       {input("nextPayment","Sonraki ödeme tarihi",{type:"date",max:"9999-12-31"})}
       {isNew&&<>
         <label className="dd-span routine-toggle"><input type="checkbox" checked={!!form.repeat} onChange={e=>set("repeat",e.target.checked)}/> Ders programına da ekle</label>
@@ -251,6 +259,7 @@ function EntryForm({ editor, data, save, close }) {
       {input("start","Başlangıç",{type:"time",required:true})}{input("end","Bitiş",{type:"time",required:true})}
       {type === "lesson" && isNew && <><Field wide label="Tekrar süresi"><select {...control("weeks")}><option value="1">Tek ders</option>{[4,8,12].map(w=><option value={w} key={w}>{w} hafta boyunca</option>)}</select></Field>
         {Number(form.weeks)>1 && <div className="dd-field dd-span"><span>Haftanın günleri</span><div className="dd-days">{[1,2,3,4,5,6,0].map(d=><button type="button" key={d} className={"dd-day"+(form.days.includes(d)?" active":"")} aria-pressed={form.days.includes(d)} onClick={()=>set("days",form.days.includes(d)?form.days.filter(v=>v!==d):[...form.days,d])}>{dayLabels[d]}</button>)}</div></div>}</>}
+      {type === "lesson" && !isNew && same(form.studentId,item.studentId) && input("fee",item.model === "package" ? "Paketten düşen dersin değeri (₺)" : "Ders ücreti (₺)",{type:"number",min:0,step:"0.01",required:true,wide:true})}
       {type === "lesson" && !isNew && item.status !== "done" && <Field label="Ders durumu" wide><select {...control("status")}>{["planned","postponed","cancelled"].map(s=><option key={s} value={s}>{lessonStates[s]}</option>)}</select></Field>}
     </>}
     {type === "payment" && <>{editor.dueFor&&<p className="dd-span">{friendlyDate(editor.dueFor)} vadeli ödemeyi kaydet</p>}{people}{input("date","Ödeme tarihi",{type:"date",required:true})}
@@ -282,14 +291,14 @@ const dialogMeta = {
   detail:["Öğrenci profili","Öğrenci profili",BookOpen]
 };
 
-export function Editors({ editor, data, close, save, open, remove }) {
+export function Editors({ editor, data, close, save, open, remove, keepTab }) {
   if (!editor || !dialogMeta[editor.type]) return null;
   const {type,item}=editor;
   const [createTitle,editTitle,icon]=dialogMeta[type];
   const student = type === "detail" && data.students.find(s=>same(s.id,item?.id || editor.studentId));
   const key=type+"-"+(item?.id || editor.studentId || "new");
   return <Modal key={key} title={item?.id?editTitle:createTitle} icon={icon} close={close} wide={type==="detail"}>
-    {type === "detail" ? student ? <StudentDetail student={student} data={data} open={open} remove={remove}/> : <div className="dd-content"><Empty>Öğrenci kaydı bulunamadı.</Empty></div> :
+    {type === "detail" ? student ? <StudentDetail student={student} data={data} open={open} remove={remove} tab={editor.tab} setTab={keepTab}/> : <div className="dd-content"><Empty>Öğrenci kaydı bulunamadı.</Empty></div> :
       <EntryForm editor={editor} data={data} save={save} close={close}/>}
   </Modal>;
 }

@@ -45,6 +45,8 @@ public class Reminder extends BroadcastReceiver {
         state(c).edit().putBoolean(key,true).apply();
     }
     @Override public void onReceive(Context c,Intent intent){
+        // Telefon yeniden başlayınca sistem alarmları siler. Kayıtlı liste yeniden kurulur.
+        if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())){plan(c,state(c).getString("list","[]"));return;}
         try{
             JSONObject item=new JSONArray(state(c).getString("list","[]")).getJSONObject(intent.getIntExtra("index",-1));
             long left=item.getLong("start")-System.currentTimeMillis();

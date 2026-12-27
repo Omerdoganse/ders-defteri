@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
-import { AreaChart, Area, ResponsiveContainer, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarDays, CalendarCheck2, CalendarClock, CircleDollarSign, Wallet, UsersRound, Plus, Check, X, CalendarSync, ChevronLeft, ChevronRight, Bell, ChartNoAxesCombined } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import Scheduler from 'devextreme-react/scheduler';
+import Button from 'devextreme-react/button';
+import { CalendarDays, CalendarCheck2, CalendarClock, CircleDollarSign, Wallet, UsersRound, Plus, Check, X, CalendarSync, Bell, ChartNoAxesCombined } from 'lucide-react';
+import { Plot } from './Plot';
 
 const lira = value => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(value || 0);
 const key = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 const addDays = (date,n) => new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12);
 const format = (date,opts) => date.toLocaleDateString('tr-TR',opts);
 const numericDate = date => key(date).split('-').reverse().join('.');
-const weekOf = date => addDays(date,-((date.getDay()+6)%7));
-const dayNames = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+const clock = date => String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
 const states = {planned:'Planlandı',done:'Tamamlandı',cancelled:'İptal edildi',postponed:'Ertelendi'};
 const pending = lesson => ['planned','postponed'].includes(lesson.status);
 const byTime = (a,b) => a.start.localeCompare(b.start) || a.id-b.id;
@@ -18,12 +19,19 @@ function Header({title,subtitle,onPlan}) {
     <button className="ov-btn primary" onClick={onPlan}><Plus size={18}/>Ders planla</button></header>;
 }
 
-function Agenda({lessons,students,open,save}) {
+// Dersi onay alarak iptal eder. Günlük liste ve takvim birlikte kullanır.
+function useCancel(save) {
   const [error,setError] = useState('');
-  async function cancel(lesson) {
-    try {setError(''); await save('lesson',{...lesson,status:'cancelled'},lesson.id);}
+  async function cancel(lesson,name) {
+    if(!window.confirm(name+' · '+lesson.date.split('-').reverse().join('.')+' '+lesson.start+' dersi iptal edilsin mi?')) return;
+    try {setError(''); await save('lesson',{status:'cancelled'},lesson.id);}
     catch(err) {setError(err.message);}
   }
+  return {error,setError,cancel};
+}
+
+function Agenda({lessons,students,open,save}) {
+  const {error,cancel} = useCancel(save);
   return <>{error && <p role="alert" className="ov-cancel">{error}</p>}
     {lessons.length === 0 && <p className="ov-empty">Bu gün için kayıtlı ders yok.</p>}
     {lessons.map(lesson => {
@@ -34,7 +42,7 @@ function Agenda({lessons,students,open,save}) {
         {pending(lesson) ? <div className="ov-actions">
           <button type="button" className="ov-complete" title="Dersi tamamla" aria-label={name+' için dersi tamamla'} onClick={()=>open({type:'complete',item:lesson})}><Check size={15}/> Tamamla</button>
           <button type="button" title="Dersi ertele" aria-label={name+' için dersi ertele'} onClick={()=>open({type:'reschedule',item:lesson})}><CalendarSync size={15}/></button>
-          <button type="button" title="Dersi iptal et" aria-label={name+' için dersi iptal et'} onClick={()=>cancel(lesson)}><X size={15}/></button>
+          <button type="button" title="Dersi iptal et" aria-label={name+' için dersi iptal et'} onClick={()=>cancel(lesson,name)}><X size={15}/></button>
         </div> : <button className="ov-btn" onClick={()=>open({type:'lesson',item:lesson})}>Ayrıntı</button>}
       </div>;
     })}
@@ -49,14 +57,7 @@ function IncomeChart({payments,today}) {
   });
   return <div className="ov-card"><div className="ov-section-title"><h2><ChartNoAxesCombined size={20}/>Tahsilat eğilimi</h2><span>Son 6 ay</span></div>
     <div className="ov-chart" role="img" aria-label={'Aylık tahsilatlar. '+values.map(v=>v.month+' '+lira(v.amount)).join(', ')}>
-      <ResponsiveContainer width="100%" height="100%"><AreaChart data={values} margin={{left:0,right:14,top:10,bottom:0}}>
-        <defs><linearGradient id="ov-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#399c80" stopOpacity=".48"/><stop offset="100%" stopColor="#399c80" stopOpacity="0"/></linearGradient></defs>
-        <CartesianGrid stroke="var(--line)" vertical={false} strokeDasharray="3 5"/>
-        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fontSize:12,fill:'var(--muted)'}}/>
-        <YAxis width={48} tickFormatter={n=>new Intl.NumberFormat('tr-TR',{notation:'compact'}).format(n)} axisLine={false} tickLine={false} tick={{fontSize:12,fill:'var(--muted)'}}/>
-        <Tooltip formatter={v=>[lira(v),'Tahsilat']} contentStyle={{background:'var(--solid)',borderColor:'var(--line)',borderRadius:10,color:'var(--ink)'}}/>
-        <Area isAnimationActive={false} type="monotone" dataKey="amount" stroke="#27846a" strokeWidth={3} fill="url(#ov-chart-fill)"/>
-      </AreaChart></ResponsiveContainer>
+      <Plot rows={values} label="month" height={195} series={[{field:'amount',name:'Tahsilat',type:'area',color:'#27846a',format:lira}]}/>
     </div></div>;
 }
 
@@ -97,38 +98,53 @@ export function Dashboard({data,open,save,go}) {
       </section></div></div>;
 }
 
+const statusColors = [['planned','var(--accent-bg)'],['done','var(--violet-bg)'],['postponed','var(--amber-bg)'],['cancelled','var(--soft)']];
+const resources = [{fieldExpr:'status',useColorAsDefault:true,dataSource:statusColors.map(([id,color])=>({id,text:states[id],color}))}];
+// Dersler çakışmadığı için gün ve haftada hücrenin tamamını kaplar.
+const views = [{type:'day',maxAppointmentsPerCell:'unlimited'},{type:'week',maxAppointmentsPerCell:'unlimited'},'month','agenda'];
+const lessonBox = ({appointmentData:{lesson,text}})=><div className={'ov-lesson '+lesson.status}><b>{lesson.start}</b> {text}<small>{lesson.subject} · {states[lesson.status]}</small></div>;
+const editing = {allowAdding:false,allowDeleting:false,allowUpdating:true,allowDragging:true,allowResizing:true};
+const dragging = {onDragStart:e=>{if(!pending(e.itemData.lesson))e.cancel=true}};
+
 export function Calendar({data,open,save}) {
-  const [mode,setMode] = useState('week'), [date,setDate] = useState(()=>new Date());
-  const dayKey = key(date), today = key(new Date());
-  const start = weekOf(mode==='month'?new Date(date.getFullYear(),date.getMonth(),1):date);
-  const last = new Date(date.getFullYear(),date.getMonth()+1,0,12);
-  const count = mode==='month'?Math.ceil((((new Date(date.getFullYear(),date.getMonth(),1).getDay()+6)%7)+last.getDate())/7)*7:7;
-  const dates = Array.from({length:count},(_,i)=>addDays(start,i));
-  const focusLessons = d=>data.lessons.filter(l=>l.date===key(d)).sort(byTime);
-  const shift = n=>setDate(d=>mode==='month'?new Date(d.getFullYear(),d.getMonth()+n,1,12):addDays(d,n*(mode==='week'?7:1)));
-  const title = mode==='month'?format(date,{month:'long',year:'numeric'}):mode==='day'?numericDate(date):
-    numericDate(start)+' – '+numericDate(addDays(start,6));
-  return <div><Header title="Ders programı" subtitle="Ders saatleri ve yoklama" onPlan={()=>open({type:'lesson',date:dayKey})}/>
-    <section className="ov-card"><div className="ov-cal-toolbar"><div className="ov-cal-nav"><button className="icon-btn" aria-label="Önceki dönem" onClick={()=>shift(-1)}><ChevronLeft size={18}/></button>
-      <button className="icon-btn" aria-label="Sonraki dönem" onClick={()=>shift(1)}><ChevronRight size={18}/></button><strong>{title}</strong><button onClick={()=>setDate(new Date())}>Bugün</button></div>
-      <div className="ov-seg" aria-label="Takvim görünümü">{[['day','Gün'],['week','Hafta'],['month','Ay']].map(([id,text])=><button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}>{text}</button>)}</div></div>
-      {mode==='day'? <Agenda lessons={focusLessons(date)} students={data.students} open={open} save={save}/>:
-        <div className={mode==='month'?'ov-month':'ov-week'}>
-          {mode==='month' && dayNames.map(label=><div className="ov-dayname" key={label}>{label}</div>)}
-          {dates.map((d,i)=>{
-            const dateKey = key(d), isToday = dateKey===today;
-            return <div className={'ov-cell '+(mode==='month' && d.getMonth()!==date.getMonth()?'dim':'')} key={dateKey}>
-              <button className={'ov-cell-date '+(isToday?'is-today':'')} title={format(d,{dateStyle:'full'})+' programı'} onClick={()=>{setDate(d);setMode('day')}}>
-                {mode==='week' && <span className="ov-weekday">{dayNames[i]}</span>}<span className={'ov-daynumber '+(isToday?'today':'')}>{d.getDate()}</span></button>
-              {focusLessons(d).map(l=>{
-                const name = data.students.find(s=>s.id===l.studentId)?.name || '';
-                const desc = l.start+'–'+l.end+' · '+name+' · '+l.subject+' · '+states[l.status];
-                return <button className={'ov-event '+l.status} key={l.id} title={desc} aria-label={desc} onClick={()=>open({type:'lesson',item:l})}>
-                  <b>{l.start}</b> {name}{mode==='week' && <small>{l.subject} · {states[l.status]}</small>}</button>;
-              })}
-              {mode==='week' && <button className="ov-cell-add" title="Bu güne ders planla" aria-label={dateKey+' için ders planla'} onClick={()=>open({type:'lesson',date:dateKey})}><Plus size={15}/></button>}
-            </div>;
-          })}
-        </div>}
-    </section></div>;
+  const [narrow] = useState(()=>window.innerWidth<720);
+  const [view,setView] = useState(narrow?'day':'week'), [date,setDate] = useState(()=>new Date());
+  const {error,setError,cancel} = useCancel(save);
+  const scheduler = useRef(null);
+  const rows = useMemo(()=>{
+    const names = new Map(data.students.map(s=>[s.id,s.name]));
+    return data.lessons.map(lesson=>({text:names.get(lesson.studentId)||'',status:lesson.status,lesson,
+      startDate:new Date(lesson.date+'T'+lesson.start),endDate:new Date(lesson.date+'T'+lesson.end)}));
+  },[data]);
+  // Görünen saatler 08–21 arasıdır; daha erken veya geç ders varsa genişler.
+  const from = Math.min(8,...data.lessons.map(l=>Number(l.start.slice(0,2))));
+  const to = Math.max(21,...data.lessons.map(l=>Math.ceil(Number(l.end.slice(0,2))+Number(l.end.slice(3))/60)));
+  function move(e) {
+    e.cancel = true; // Kaydı sunucu yapar; takvim yenilenen veriyle çizilir.
+    const {lesson} = e.oldData, {startDate,endDate} = {...e.oldData,...e.newData};
+    const next = {date:key(new Date(startDate)),start:clock(new Date(startDate)),end:clock(new Date(endDate))};
+    if(!pending(lesson)) return setError('Yalnızca bekleyen derslerin saati takvimden değiştirilebilir.');
+    if(key(new Date(endDate))!==next.date) return setError('Ders aynı gün içinde bitmeli.');
+    setError('');
+    save('lesson',next,lesson.id).catch(err=>setError(err.message));
+  }
+  function create({cellData:{startDate}}) {
+    const start = view==='month'?undefined:clock(startDate);
+    const end = start&&(startDate.getHours()<23?clock(new Date(startDate.getTime()+3600000)):'23:59');
+    open({type:'lesson',date:key(startDate),start,end});
+  }
+  function details({appointmentData:{lesson,text}}) {
+    const act = (label,type,run)=><Button text={label} type={type} stylingMode={type==='default'?'contained':'outlined'} onClick={e=>{e.event.stopPropagation();scheduler.current.instance().hideAppointmentTooltip();run()}}/>;
+    return <div className="ov-tip"><strong>{text}</strong><small>{lesson.date.split('-').reverse().join('.')} · {lesson.start}–{lesson.end}</small><small>{lesson.subject} · {states[lesson.status]}</small>
+      <div className="ov-actions">{pending(lesson)&&<>
+        {lesson.date<=key(new Date())&&act('Tamamla','default',()=>open({type:'complete',item:lesson}))}
+        {act('Ertele','normal',()=>open({type:'reschedule',item:lesson}))}{act('İptal et','danger',()=>cancel(lesson,text))}</>}
+        {act('Ayrıntı','normal',()=>open({type:'lesson',item:lesson}))}</div></div>;
+  }
+  return <div><Header title="Ders programı" subtitle="Boş saate dokunup ders ekle, dersi sürükleyerek taşı" onPlan={()=>open({type:'lesson',date:key(date)})}/>
+    {error && <p role="alert" className="ov-cancel">{error}</p>}
+    <section className="ov-card ov-calendar"><Scheduler ref={scheduler} dataSource={rows} views={views} currentView={view} onCurrentViewChange={setView} currentDate={date} onCurrentDateChange={d=>setDate(new Date(d))}
+      firstDayOfWeek={1} startDayHour={from} endDayHour={to} cellDuration={30} showAllDayPanel={false} adaptivityEnabled={narrow} resources={resources} editing={editing} appointmentDragging={dragging}
+      appointmentRender={lessonBox} appointmentTooltipRender={details} onCellClick={create} onAppointmentUpdating={move}
+      onAppointmentFormOpening={e=>{e.cancel=true;if(e.appointmentData?.lesson)open({type:'lesson',item:e.appointmentData.lesson})}}/></section></div>;
 }

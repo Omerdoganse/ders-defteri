@@ -3,6 +3,7 @@ import {BookOpen,Paperclip,MessageCircle,GraduationCap,Bell} from 'lucide-react'
 import {Progress,metrics,Today,today,date} from './Progress';
 import StudyPlanner from './StudyPlanner';
 import {Alerts} from './Updates';
+import {stageOf} from './rules';
 
 const states={planned:'Planlandı',done:'Tamamlandı',postponed:'Ertelendi',cancelled:'İptal',pending:'Bekliyor',partial:'Eksik',missing:'Yapılmadı'};
 const money=n=>n.toLocaleString('tr-TR',{style:'currency',currency:'TRY'});
@@ -146,8 +147,7 @@ export function Hub({data,request,refresh}){
 
 export function FamilyView({data,logout,failure,request,refresh,parent=false}){
   const s=data.students[0],total=data.totals[0];
-  const grade=Number(s.level.match(/\d+/)?.[0]);
-  const stage=(grade<=4||/ilkokul/i.test(s.level))?'primary':grade>=9||/YKS|lise/i.test(s.level)?'high':'middle';
+  const stage=stageOf(s.level);
   const [tab,select]=useState(parent?'Gelişim':'Bugün');
   const [post,error]=useSave(request,refresh,s.id);
   const profile=data.learning.find(e=>e.studentId===s.id&&e.kind==='profile');
@@ -171,7 +171,7 @@ export function FamilyView({data,logout,failure,request,refresh,parent=false}){
       {tab==='Profil'&&<Profile {...{profile,post}}/>}
       {['Denemeler','Dosyalar','Mesajlar'].includes(tab)&&<Records {...{data,s,post,request,refresh,parent,tab}}/>}
       {groups[tab]&&<section className="card">
-        {tab==='Ödemeler'&&<strong>Kalan borç {money(total.balance)} · Ders hakkı {total.credits}</strong>}
+        {tab==='Ödemeler'&&<strong>{total.balance<0?'Fazla ödeme':'Kalan borç'} {money(Math.abs(total.balance))} · Ders hakkı {total.credits}</strong>}
         {!groups[tab].length&&<p>Henüz kayıt yok.</p>}
         {[...groups[tab]].sort((a,b)=>(b.date||b.due).localeCompare(a.date||a.due)).map(r=><article key={r.id}><small>{date(r.date||r.due)} {r.start&&r.start+' – '+r.end}</small><h2>{r.subject||r.title||money(r.amount)}</h2>{r.topic} {states[r.status]||(r.method==='cash'?'Nakit':'Havale / EFT')} {r.rating>0&&' · '+r.rating+'/5'}</article>)}
         {tab==='Ödevler'&&!parent&&<button className="btn" onClick={()=>select('Dosyalar')}>Ödev teslim et</button>}

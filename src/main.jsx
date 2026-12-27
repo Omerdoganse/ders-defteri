@@ -8,12 +8,14 @@ import {Editors,Students} from './Editors';
 import {Finance,Reports} from './Reports';
 import {ShieldCheck} from 'lucide-react';
 import {Admin} from './Admin';
+import {setMode} from './devextreme';
 import './style.css';
 import {Coaching,Hub,FamilyView} from './Studio';
 import {Bell,GraduationCap} from 'lucide-react';
 import {Login} from './Access';
 import './mobile';
 import './glass.css';
+import './devextreme.css';
 
 const sections=[
   ['dashboard','Genel Bakış',LayoutDashboard,Dashboard],
@@ -65,7 +67,7 @@ function Workspace({role,email}){
   },[]);
   useEffect(()=>{refresh().catch(e=>setFailure(e.message));const change=()=>{setStack([]);setSection(location.hash.slice(1)||'dashboard');};
     window.addEventListener('hashchange',change);return ()=>window.removeEventListener('hashchange',change);},[]);
-  useEffect(()=>{document.documentElement.classList.toggle('dark',dark);localStorage.setItem('ders-tema',dark?'dark':'light');},[dark]);
+  useEffect(()=>{document.documentElement.classList.toggle('dark',dark);setMode(dark);localStorage.setItem('ders-tema',dark?'dark':'light');},[dark]);
   useEffect(()=>{
     if(role!=='student')return;
     const pulse=()=>request('presence','POST',{active:!document.hidden&&document.hasFocus()}).catch(()=>{});
@@ -76,14 +78,23 @@ function Workspace({role,email}){
   },[role]);
   const open=e=>setStack(s=>[...s,e]);
   const close=()=>setStack(s=>s.slice(0,-1));
+  // Açık pencerenin sekmesi yığında durur; düzenlemeden dönünce aynı sekme açılır.
+  const keepTab=tab=>setStack(s=>s.map((e,i)=>i===s.length-1?{...e,tab}:e));
   const go=s=>{location.hash=s;};
   async function save(type,body,id){
     if(type==='complete') await request('lessons/'+id+'/complete','POST',body);
     else await request(paths[type]+(id?'/'+id:''),id?'PUT':'POST',body);
     await refresh();
   }
+  function question(type,id){
+    if(type==='student')return 'Öğrenci ve öğrencinin tüm ders, ödeme, ödev, dosya ve mesaj kayıtları silinsin mi?';
+    const tasks=type==='homework'?[id]:type==='lesson'?data.homework.filter(h=>h.lessonId===id).map(h=>h.id):[];
+    const files=data.learning.filter(r=>r.hasFile&&tasks.includes(r.task)).length;
+    const text=type==='lesson'&&tasks.length?'Ders ve bu derse bağlı '+tasks.length+' ödev silinsin mi?':type==='homework'?'Ödev silinsin mi?':type==='lesson'?'Ders silinsin mi?':'Bu kayıt silinsin mi?';
+    return text+(files?' Ödeve eklenen '+files+' dosya da kalıcı olarak silinir.':'');
+  }
   async function remove(type,id){
-    if(!window.confirm(type==='student'?'Öğrenci ve öğrencinin tüm ders, ödeme ve ödev kayıtları silinsin mi?':type==='lesson'?'Ders ve bu derse bağlı ödevler silinsin mi?':'Bu kayıt silinsin mi?'))return;
+    if(!window.confirm(question(type,id)))return;
     try{await request(paths[type]+'/'+id,'DELETE');await refresh();
       if(type==='student')setStack([]);
     }catch(e){setFailure(e.message);}
@@ -98,7 +109,7 @@ function Workspace({role,email}){
     <main className="workspace">{failure&&<div role="alert" className="card">{failure} <button onClick={()=>refresh().catch(e=>setFailure(e.message))}>Tekrar dene</button></div>}
     {data&&<Alerts {...{data,request,refresh}}/>}
     {data?<div className="page-motion" key={current}><Page {...{data,open,save,remove,go,refresh,request}}/></div>:!failure&&<p>Kayıtlar yükleniyor…</p>}</main>
-    {data&&<Editors {...{data,open,save,remove,close}} editor={stack.at(-1)}/>}</div>;
+    {data&&<Editors {...{data,open,save,remove,close,keepTab}} editor={stack.at(-1)}/>}</div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
 

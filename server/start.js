@@ -1,7 +1,7 @@
 import {installLearning,feed,exportLearning} from './learning.js';
 import express from 'express';
 import {createServer as createVite} from 'vite';
-import {openDB,entities,storeRow,createRecord,setDue,complete,restore,snapshot,row,changePlan} from './db.js';
+import {openDB,entities,localDate,storeRow,createRecord,setDue,complete,restore,snapshot,row,changePlan} from './db.js';
 import {seed} from './seed.js';
 import {installAdmin} from './admin.js';
 import {fileURLToPath} from 'node:url';
@@ -26,6 +26,7 @@ export function api(db) {
     if(['POST','PUT'].includes(req.method) && !req.is('application/json')) return res.status(415).json({error:'JSON isteği gerekli.'});
     next();
   });
+  app.post('/api/bye',(req,res)=>{app.emit('bye');res.json({ok:true})});
   installAdmin(app,db);
   installLearning(app);
   app.get('/api/planner/:id',(req,res)=>{
@@ -77,7 +78,7 @@ export function api(db) {
   app.get('/api/backup',(req,res)=>{
     const {totals,...data}=snapshot(req.db);
     data.learning=exportLearning(req.db);
-    res.attachment('ders-defteri.json').json({app:'ders-defteri',version:1,data});
+    res.attachment('ders-defteri-yedek-'+localDate()+'.json').json({app:'ders-defteri',version:1,data});
   });
   app.post('/api/restore',express.json({limit:'192mb'}),(req,res)=>{ restore(req.db,req.body); res.json({ok:true}); });
   app.post('/api/lessons/:id/complete',(req,res)=>res.json({id:req.db.transaction(()=>complete(req.db,req.params.id,req.body))()}));
@@ -88,7 +89,7 @@ export function api(db) {
     app.post(path,(req,res)=>res.status(201).json(req.db.transaction(()=>createRecord(req.db,table,req.body))()));
     app.put(path+'/:id',(req,res)=>{
       const {completing,...input}=req.body;
-      res.json({id:storeRow(req.db,table,input,req.params.id)});
+      res.json({id:req.db.transaction(()=>storeRow(req.db,table,input,req.params.id))()});
     });
     app.delete(path+'/:id',(req,res)=>{
       row(req.db,table,req.params.id); req.db.prepare('DELETE FROM '+table+' WHERE id=?').run(req.params.id); res.json({ok:true});
@@ -97,7 +98,12 @@ export function api(db) {
   app.use('/api',(_req,res)=>res.status(404).json({error:'Adres bulunamadı.'}));
   app.use((error,req,res,next)=>{
     if(res.headersSent) return next(error);
-    res.status(error.status||400).json({error:error.code?.startsWith('SQLITE_')?'Veriler kaydedilemedi. Kayıt ilişkilerini ve kimliklerini kontrol edin.':error.message});
+    const text=error.code?.startsWith('SQLITE_')?'Veriler kaydedilemedi. Kayıt ilişkilerini ve kimliklerini kontrol edin.'
+      :error.type==='entity.too.large'?'Gönderilen dosya çok büyük.'
+      :error.syscall?'Bağlantı açılamadı. Portu başka bir program kullanıyor olabilir.'
+      :error.status||error.name!=='Error'?'İstek okunamadı. Girilen bilgileri kontrol edin.'
+      :error.message;
+    res.status(error.status||400).json({error:text});
   });
   return app;
 }
@@ -109,5 +115,12 @@ if(resolve(process.argv[1]||'.')===fileURLToPath(import.meta.url)) {
   const port=Number(process.env.PORT||3000);
   const server=app.listen(port,'127.0.0.1',()=>console.log('Ders Defteri • http://localhost:'+port));
   server.on('error',err=>{console.error(err.message);process.exit(1)});
+  // Windows başlatıcısı bekleme süresini (saniye) verir: son pencere kapanınca, ağ paylaşımı da kapalıysa sunucu durur.
+  const idle=Number(process.env.DERS_OTO_KAPAT);
+  if(idle){
+    let timer;
+    app.on('bye',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!app.locals.shared())process.exit(0)},idle*1000)});
+    server.on('request',req=>{if(req.url!=='/api/bye')clearTimeout(timer)});
+  }
 }
 

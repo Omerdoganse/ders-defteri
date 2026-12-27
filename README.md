@@ -2,9 +2,9 @@
 
 Windows’ta Node.js 24 ile çalışan yerel özel ders takip uygulaması. Kurulu projede başlatmak için proje klasöründe `npm run dev` çalıştırın ve http://localhost:3000 adresini açın. Yeni bir bilgisayarda önce `npm ci` çalıştırın. Çalışma sırasında internet bağlantısı gerekmez.
 
-SQLite dosyası `data/dersler.db` konumundadır. İlk açılışta tablolar ve örnek öğrenciler oluşturulur. `npm run seed` aynı örnekleri tekrar eklemez. `npm test` geçici bellek veritabanında API akışlarını sınar. `npm run build` arayüzü derler.
+Kayıtlar kullanıcı klasörünüzdeki `DersDefteri\dersler.db` dosyasındadır (`%USERPROFILE%\DersDefteri`). Proje klasörünü taşımak veya silmek kayıtları etkilemez. Başka bir dosya kullanmak için `DERS_DB` ortam değişkenini ayarlayın. Dosya yoksa ilk açılışta tablolar ve örnek öğrenciler oluşturulur. `npm run seed` aynı örnekleri tekrar eklemez. `npm test` geçici bellek veritabanında API akışlarını sınar. `npm run build` arayüzü derler.
 
-Tamamlanan tekil dersler kayıttaki ücretle borç oluşturur. Paket tahsilatında girilen ders sayısı kredi ekler. Paket dersleri tamamlandığında bir kredi kullanılır. Paket dersinin hakedişi, planlama sırasındaki paket ücretinin paket ders sayısına bölünmesiyle hesaplanır. Öğrenci tarifesini değiştirmek geçmiş kayıtların ücretini değiştirmez.
+Tamamlanan tekil dersler kayıttaki ücretle borç oluşturur. Paket tahsilatında girilen ders sayısı kredi ekler. Paket dersleri tamamlandığında bir kredi kullanılır. Paket dersinin hakedişi, paket ücretinin paket ders sayısına bölünmesiyle hesaplanır. Öğrencinin ücretini veya modelini değiştirince tamamlanmamış dersler yeni tarifeye geçer, tamamlanan dersler değişmez. Tek bir dersin ücretini o dersi düzenleyerek değiştirebilirsiniz. Pasife alınan öğrencinin bugünden itibaren planlı dersleri iptal edilir ve saatleri boşalır.
 
 Raporlar ve Yedekleme ekranından tüm kayıtları JSON olarak indirebilirsiniz. Geri yükleme mevcut kayıtları seçilen yedekle değiştirir. Rapor ve makbuzları PDF olarak saklamak için yazdırma penceresinde PDF seçeneğini kullanın.
 
@@ -13,14 +13,14 @@ Raporlar ve Yedekleme ekranından tüm kayıtları JSON olarak indirebilirsiniz.
 
 Öğretmen kaydı için e-posta ve parola yeterlidir. Eski yönetici parolanız varsa ilk girişte kullanacağınız e-postayı bu parolayla birlikte girin. Yeni öğretmen kaydı ayrı, boş bir defter açar. E-posta yerel kullanıcı adıdır. Doğrulama e-postası gönderilmez.
 
-İlk defter ve hesap dizini data/dersler.db içinde kalır. Ek öğretmenlerin verileri aynı dizinde öğretmen başına ayrı SQLite dosyalarında tutulur. JSON yedeği yalnızca oturum açmış öğretmenin kayıtlarını içerir. Yedekten dönüş davetleri ve öğrenci oturumlarını kaldırır.
+İlk defter ve hesap dizini dersler.db içinde kalır. Ek öğretmenlerin verileri aynı dizinde öğretmen başına ayrı SQLite dosyalarında tutulur. JSON yedeği yalnızca oturum açmış öğretmenin kayıtlarını içerir. Yedekten dönüş davetleri ve öğrenci oturumlarını kaldırır.
 
 1. Öğrencilerim → Öğrenci ekle ile profil oluşturun.
 2. Öğrenci davet et bölümünde öğrenciyi seçip kod oluşturun. Kodu sadece ilgili öğrenciyle paylaşın. Kodu bilen kişi öğrencinin verilerini görebilir.
 3. Öğrenci aynı bilgisayardaki Öğrenci sekmesinden kodla girer. Ayrı oturumlar için farklı tarayıcı profilleri kullanın. Ortak cihazda çıkış yapın.
 4. Tarayıcı oturumu her açılışta 400 güne kadar yenilenir. Cihaz verilerini temizlemek veya çıkış yapmak hatırlamayı sonlandırır. Öğretmen kodu yenilerse, erişimi kaldırırsa ya da öğrenciyi pasife alırsa eski oturumlar iptal olur.
 
-## Android 1.9
+## Android 1.9.1
 
 Bilgisayar ve telefon aynı güvenilir yerel ağda olmalıdır. Bilgisayardaki Yönetim Paneli → Android bağlantısı bölümünde Wi-Fi adresinizi seçin. Paylaşım tüm öğretmenler için aynı sunucuyu kullanır. Uygulama sunucusu yeniden başlatılırsa paylaşımı yeniden açın. 3443 numaralı bağlantı noktası kullanılır.
 
@@ -28,7 +28,17 @@ Bilgisayar ve telefon aynı güvenilir yerel ağda olmalıdır. Bilgisayardaki Y
 
 Öğretmen telefonda Bilgisayara bağlan ile ağ bağlantı kodunu ve ardından e-posta ve parolasını kullanır. Bağlı modda bilgisayar açık olmalıdır. Açık ekranlar yaklaşık 5 saniyede bir yenilenir. Bağımsız çevrimdışı defter ayrıdır. Çoklu öğretmen ve davet sistemi bilgisayara bağlı modda çalışır.
 
-APK derlemesinden önce proje kökünde npm run android:assets çalıştırın.
+APK oluşturmak için proje kökünde `npm run android:paket` çalıştırın. Komut arayüzü derler, paketi imzalar ve proje klasörünün yanına `DersDefteri-Android.apk` olarak koyar. Android SDK 35, JDK 21 ve `%USERPROFILE%\DersDefteri\android-imza` klasöründeki imza dosyaları gerekir. Telefondaki uygulama yalnızca aynı imzayla güncellenebilir, bu yüzden bu klasörü yedekleyin. `signing.xml` yalnızca onu oluşturan Windows hesabında açılır.
+
+## DevExtreme
+
+Takvim, tablolar ve grafikler DevExpress'in DevExtreme React bileşenleriyle çizilir. Ortak ayarlar `src/devextreme.js`, renkler `src/devextreme.css`, tablolar `src/Grid.jsx`, grafikler `src/Plot.jsx` içindedir.
+
+DevExtreme ücretli bir üründür. Anahtar yokken 30 günlük değerlendirme koşulları geçerlidir ve ekranda deneme bildirimi görünür. Bu sürede uygulama ve APK başkalarına dağıtılamaz.
+
+1. DevExpress hesabınızdan kişisel anahtarınızı indirin. Deneme sürümünün de kendi anahtarı vardır.
+2. Anahtarı `%APPDATA%\DevExpress\DevExpress_License.txt` dosyasına kaydedin.
+3. Proje kökünde `npm run lisans` çalıştırın. Komut `src/devextreme-license.js` dosyasını yeniler. Bu dosyayı depoya eklemeyin.
 
 ## Sahip paneli
 
@@ -68,4 +78,4 @@ Set-Content "$hedef/proje-konumu.txt" -Value (Get-Location).Path -Encoding UTF8
 Start-Process "$hedef/DersDefteri.Masaustu.exe"
 ```
 
-Başlatıcı yerel sunucuyu 3000 numaralı bağlantı noktasında açar. Projeyi başka bir klasöre taşırsanız konum dosyasını yeni proje kökünden tekrar oluşturun.
+Başlatıcı yerel sunucuyu 3000 numaralı bağlantı noktasında açar. Son pencere kapandıktan 90 saniye sonra sunucu da durur. Android bağlantısı açıksa çalışmaya devam eder. Projeyi başka bir klasöre taşırsanız konum dosyasını yeni proje kökünden tekrar oluşturun.

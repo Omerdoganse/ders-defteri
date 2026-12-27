@@ -1,6 +1,6 @@
 import '../android/assets/planner-core.js';
 import React,{useState,useEffect,useRef} from 'react';
-import {ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip,LineChart,Line,CartesianGrid} from 'recharts';
+import {Plot} from './Plot';
 import {Timer,Flame,Award,BookOpen,CalendarDays,Share2} from 'lucide-react';
 
 const P=globalThis.DersPlan;
@@ -33,15 +33,11 @@ export function metrics(data,s){
   return {events,tasks,done,exams,week,books,pages,streak,daily,percent,badges,summary};
 }
 
-export function Chart({rows,keys,line=false}){
-  const Graph=line?LineChart:BarChart;
+export function Chart({rows,keys,line=false,max}){
   const [selected,set]=useState(keys[0]);
   const field=keys.includes(selected)?selected:keys[0];
   return <>{keys.length>1&&<div className="chip-row">{keys.map(k=><button key={k} className="btn" aria-pressed={k===field} onClick={()=>set(k)}>{k}</button>)}</div>}
-  <div className="trend"><ResponsiveContainer width="100%" height="100%"><Graph data={rows} margin={{left:-22,right:14,top:10}}>
-    <CartesianGrid vertical={false} strokeDasharray="3 5" stroke="#98897755"/><XAxis dataKey="day" fontSize={11} stroke="currentColor"/><YAxis fontSize={11} stroke="currentColor"/><Tooltip contentStyle={{borderRadius:14,color:'#474329'}}/>
-    {line?<Line dataKey={field} stroke="#d63d82" strokeWidth={3} dot={{r:4}}/>:<Bar dataKey={field} fill="#e85d9e" maxBarSize={44} radius={[8,8,1,1]}/>}
-  </Graph></ResponsiveContainer></div></>;
+  <div className="trend"><Plot rows={rows} label="day" series={[{field,type:line?'line':'bar',color:'#d63d82',max}]}/></div></>;
 }
 
 export function Progress({data,s,teacher=false}){
@@ -58,7 +54,7 @@ export function Progress({data,s,teacher=false}){
       {teacher&&<div className="chip-row"><button className="btn primary" disabled={!s.phone} onClick={share}><Share2 size={16}/> WhatsApp ile paylaş</button>{!s.phone&&<small>Öğrenci profiline veli telefonu ekle.</small>}</div>}
     </section>
     <section className="card"><h2>Son 7 gün</h2><Chart rows={week} keys={['Görev','Sayfa','Dakika']}/></section>
-    <section className="card"><h2>Ders performansı · 5 üzerinden</h2>{done.length?<Chart line rows={done.slice(-12).map(l=>({day:date(l.date).slice(0,5),Puan:l.rating}))} keys={['Puan']}/>:<p>İlk tamamlanan dersten sonra puanlar burada görünecek.</p>}</section>
+    <section className="card"><h2>Ders performansı · 5 üzerinden</h2>{done.length?<Chart line max={5} rows={done.slice(-12).map(l=>({day:date(l.date).slice(0,5),Puan:l.rating}))} keys={['Puan']}/>:<p>İlk tamamlanan dersten sonra puanlar burada görünecek.</p>}</section>
     <section className="card"><h2><BookOpen/> Kitaplar · {pages} sayfa</h2>{Array.from(books,([name,n])=><div className="split" key={name}>{name}<b>{n} sayfa</b></div>)}{!books.size&&<p>Çizelgedeki okuma kayıtları burada toplanır.</p>}</section>
     <section className="card"><h2><Award/> Rozetler · {streak} günlük seri</h2><div className="chip-row">{badges.map(([ok,title])=><span className={'medal '+(ok?'won':'')} key={title}>{ok?'★':'☆'} {title}</span>)}</div></section>
     {!!exams.length&&<section className="card full"><h2>Deneme netleri</h2><Chart line rows={exams.map(e=>({day:date(e.date).slice(0,5),Net:e.net}))} keys={['Net']}/></section>}

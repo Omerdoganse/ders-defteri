@@ -1,9 +1,9 @@
+import {localDatabase} from './local-database.js';
 import {initLearning,importLearning} from './learning.js';
 import Database from 'better-sqlite3';
 import '../android/assets/planner-core.js';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const entities = { student: 'Students', lesson: 'Lessons', payment: 'Payments', homework: 'Homework' };
 export const fields = {
@@ -43,7 +43,9 @@ const models=['single','package'];
 const statuses=['planned','done','cancelled','postponed'];
 const hwStatuses=['pending','done','partial','missing'];
 const id=v=>num(v,1,Number.MAX_SAFE_INTEGER,true);
-export function openDB(path=process.env.DERS_DB || fileURLToPath(new URL('../data/dersler.db',import.meta.url))) {
+const waiting=['planned','postponed'];
+const lessonFee=s=>s.model==='package'?Math.round(s.rate*100/s.packageSize)/100:s.rate;
+export function openDB(path=process.env.DERS_DB || localDatabase()) {
   if(path!==':memory:') mkdirSync(dirname(path),{recursive:true});
   const db=new Database(path); db.pragma('foreign_keys=ON'); db.pragma('busy_timeout=5000');
   db.exec(`
@@ -82,26 +84,44 @@ export function storeRow(db,table,input,key=null,restoring=false) {
       if(end<=start) fail('Bitiş saati başlangıçtan sonra olmalı.');
       if(!restoring && status==='done' && old.status!=='done' && !p.completing) fail('Ders sonu formunu kullanın.');
       if(!restoring && old.status==='done' && (status!=='done'||sid!==old.studentId)) fail('Tamamlanan dersin öğrencisi ve yoklama durumu değiştirilemez.');
-      if(status!=='cancelled' && db.prepare("SELECT id FROM Lessons WHERE date=? AND start<? AND end>? AND status<>'cancelled' AND id<>?").get(day,end,start,key??0)) fail('Bu saat aralığında başka bir ders var.');
+      if(!restoring && status==='done' && day>localDate() && (old.status!=='done'||day!==old.date)) fail('Bu dersin günü henüz gelmedi. Tamamlanan dersin tarihi bugünden sonra olamaz.');
+      const clash=status!=='cancelled' && db.prepare("SELECT start,end,name FROM Lessons JOIN Students ON Students.id=studentId WHERE date=? AND start<? AND end>? AND status<>'cancelled' AND Lessons.id<>?").get(day,end,start,key??0);
+      if(clash) fail(day.split('-').reverse().join('.')+' günü '+clash.start+'–'+clash.end+' saatinde '+clash.name+' ile başka bir ders var.');
+      if(!restoring && !student.active && waiting.includes(status) && day>=localDate()) fail('Pasif öğrenciye ders planlanamaz. Önce öğrenciyi aktifleştirin.');
       const retained=old.studentId===sid;
       const model=restoring?one(p.model,models):retained?old.model:student.model;
-      const fee=restoring?num(p.fee,0,1e9):retained?old.fee:model==='package'?Math.round(student.rate*100/student.packageSize)/100:student.rate;
+      // Ücret öğrenciden gelir. Yalnızca elle değiştirilen tutar bunun yerine geçer.
+      const typed=input.fee!==undefined && Number(input.fee)!==old.fee;
+      const fee=restoring||typed?num(p.fee,0,1e9):retained?old.fee:lessonFee(student);
       v=[sid,day,start,end,str(p.subject,true),status,str(p.topic,status==='done'),num(p.rating??0,status==='done'?1:0,5,true),str(p.note),fee,model];
     } else if(table==='Payments') {
       v=[sid,date(p.date),num(p.amount,0.01,1e9),one(p.method??'cash',['cash','eft']),num(p.credits??0,0,10000,true),str(p.note)];
     } else {
-      const lid=p.lessonId ? id(p.lessonId) : null;
-      if(lid && row(db,'Lessons',lid).studentId!==sid) fail('Ödev ve ders aynı öğrenciye ait olmalı.');
+      let lid=p.lessonId ? id(p.lessonId) : null;
+      if(lid && row(db,'Lessons',lid).studentId!==sid) {
+        if(!restoring) fail('Ödev ve ders aynı öğrenciye ait olmalı.');
+        lid=null; // Eski yedeklerdeki uyuşmayan bağ kaldırılır, ödev korunur.
+      }
+      if(old.studentId && old.studentId!==sid && db.prepare('SELECT 1 FROM Learning WHERE task=?').get(key)) fail('Bu ödeve dosya eklenmiş. Öğrenciyi değiştirmek yerine yeni bir ödev ekleyin.');
       v=[sid,lid,str(p.title,true),date(p.due),one(p.status??'pending',hwStatuses)];
     }
   }
   const cols=fields[table];
   if(key!==null && !restoring) {
-    db.prepare('UPDATE '+table+' SET '+cols.map(c=>c+'=?').join(',')+' WHERE id=?').run(...v,id(key)); return Number(key);
+    db.prepare('UPDATE '+table+' SET '+cols.map(c=>c+'=?').join(',')+' WHERE id=?').run(...v,id(key));
+    if(table==='Students') studentChanged(db,old,row(db,table,key));
+    // Başka öğrenciye geçen dersin ödevi, eski öğrencide bağımsız ödev olarak kalır.
+    if(table==='Lessons' && old.studentId!==v[0]) db.prepare('UPDATE Homework SET lessonId=NULL WHERE lessonId=?').run(old.id);
+    return Number(key);
   }
   const names=restoring?['id',...cols]:cols;
   if(restoring) v.unshift(id(key));
   return Number(db.prepare('INSERT INTO '+table+' ('+names.join(',')+') VALUES ('+names.map(()=>'?').join(',')+')').run(...v).lastInsertRowid);
+}
+// Yeni tarife tamamlanmamış derslere geçer. Pasife alınan öğrencinin gelecek dersleri iptal olur ve saatleri boşalır.
+function studentChanged(db,old,s) {
+  if(old.model!==s.model || lessonFee(old)!==lessonFee(s)) db.prepare("UPDATE Lessons SET model=?,fee=? WHERE studentId=? AND status<>'done'").run(s.model,lessonFee(s),s.id);
+  if(old.active && !s.active) db.prepare("UPDATE Lessons SET status='cancelled' WHERE studentId=? AND status IN ('planned','postponed') AND date>=?").run(s.id,localDate());
 }
 export function createLessons(db,p) {
   const weeks=num(p.weeks??1,1,12,true); one(weeks,[1,4,8,12]);

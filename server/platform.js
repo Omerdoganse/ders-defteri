@@ -50,8 +50,13 @@ export function platform(db){
           if(p.rate===''||!Number.isInteger(points)||points<0||points>10000||!Number.isInteger(days)||days<0||days>365||!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month))throw Error('Ay, komisyon oranı ve gün sayısını kontrol edin.');
           db.transaction(()=>{
             db.prepare('INSERT OR REPLACE INTO Rates VALUES(?,?,?)').run(tid,p.month,points);
-            if(days)db.prepare('INSERT OR REPLACE INTO Trials VALUES(?,?,?)').run(tid,localDate(),shift(localDate(),days-1));
-            if(days)db.prepare('UPDATE Terms SET trialStart=?,trialEnd=? WHERE tid=?').run(localDate(),shift(localDate(),days-1),tid);
+            if(!days)return;
+            // Süren deneme bugünden itibaren yenisiyle değişir. Geçmiş ücretsiz günler korunur.
+            const start=localDate(),end=shift(start,days-1);
+            db.prepare('DELETE FROM Trials WHERE tid=? AND start>=?').run(tid,start);
+            db.prepare('UPDATE Trials SET end=? WHERE tid=? AND end>=?').run(shift(start,-1),tid,start);
+            db.prepare('INSERT INTO Trials VALUES(?,?,?)').run(tid,start,end);
+            db.prepare('UPDATE Terms SET trialStart=?,trialEnd=? WHERE tid=?').run(start,end,tid);
           })();break;
         }
         case 'announce':db.prepare('INSERT INTO Bulletin(body,created) VALUES(?,?)').run(textField(p.body),Date.now());break;

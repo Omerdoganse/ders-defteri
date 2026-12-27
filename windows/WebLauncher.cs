@@ -25,7 +25,8 @@ static class WebLauncher
             };
             start.ArgumentList.Add(entry);
             start.Environment["PORT"] = "3000";
-            using var server = Process.Start(start);
+            start.Environment["DERS_OTO_KAPAT"] = "90";
+            using var server = StartServer(start);
             bool ready = false;
             for (int attempt = 0; attempt < 60; attempt++)
             {
@@ -46,6 +47,15 @@ static class WebLauncher
             var window = new ProcessStartInfo(edge) { UseShellExecute = false };
             window.ArgumentList.Add("--app=" + Address);
             Process.Start(window);
+        }
+    }
+
+    private static Process? StartServer(ProcessStartInfo start)
+    {
+        try { return Process.Start(start); }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            throw new IOException("Node.js bulunamadı. nodejs.org adresinden Node.js 24 sürümünü kurup yeniden deneyin.", error);
         }
     }
 

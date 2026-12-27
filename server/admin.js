@@ -40,6 +40,7 @@ export function installAdmin(app,db){
     return books.get(tid);
   }
   let sync=null,starting=false;
+  app.locals.shared=()=>!!sync;
   const token=req=>req.socket.encrypted?req.get('authorization')?.replace(/^Bearer /,''):(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('ders_admin='))?.slice(11);
   function forget(req){
     sessions.delete(token(req));
@@ -128,7 +129,8 @@ export function installAdmin(app,db){
       }
     }
     attempt.count++;failures.set(ip,attempt);
-    res.status(401).json({error:req.body.role==='student'?'Davet kodu geçersiz veya öğrenci pasif.':'E-posta veya parola hatalı.'});
+    const denied={student:'Davet kodu geçersiz veya öğrenci pasif.',parent:'Veli kodu geçersiz veya öğrenci pasif.'};
+    res.status(401).json({error:denied[req.body.role]||'E-posta veya parola hatalı.'});
   });
   app.post('/api/admin/logout',(req,res)=>{
     forget(req);res.clearCookie('ders_admin',{path:'/api'}).json(info(null));
@@ -218,7 +220,7 @@ export function installAdmin(app,db){
     issue(req,res,tid);
   });
   app.put('/api/admin/students/:id',(req,res)=>{
-    storeRow(req.db,'Students',{active:req.body.active},req.params.id);
+    req.db.transaction(()=>storeRow(req.db,'Students',{active:req.body.active},req.params.id))();
     res.json({ok:true});
   });
 }
