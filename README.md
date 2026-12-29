@@ -44,6 +44,10 @@ DevExtreme ücretli bir üründür. Anahtar yokken 30 günlük değerlendirme ko
 2. Anahtarı `%APPDATA%\DevExpress\DevExpress_License.txt` dosyasına kaydedin.
 3. Proje kökünde `npm run lisans` çalıştırın. Komut `src/devextreme-license.js` dosyasını yeniler. Bu dosyayı depoya eklemeyin.
 
+## Şifresiz giriş (prototip)
+
+Kayıt klasörüne (`%USERPROFILE%\DersDefteri`) `sifresiz-giris.txt` adlı boş bir dosya koyunca giriş ekranında Öğretmen, Öğrenci ve Sahip düğmeleri çıkar ve parola sorulmaz. Yalnızca bu bilgisayarda çalışır, telefon bağlantısında geçerli değildir. Bilgisayarı kullanan herkes kayıtları görebilir. Dosyayı silince parolalı giriş geri gelir.
+
 ## Sahip paneli
 
 Öğretmen sekmesindeki e-posta ve parola sunucuda kontrol edilir. Sahip rolü normal öğretmen kaydından verilemez. İlk kurulumda yalnızca sunucuda node server/owner.js komutuna e-posta ve depo dışında özel bir dosya yolu verilir. Sahip hesabı bir kez oluşturulur. İlk girişten sonra geçici parolayı değiştirip dosyayı silin.

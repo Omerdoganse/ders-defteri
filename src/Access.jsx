@@ -1,8 +1,30 @@
 import React,{useEffect,useState} from 'react';
-import {GraduationCap,Presentation,NotebookTabs,LogOut,Wifi} from 'lucide-react';
+import {GraduationCap,Presentation,NotebookTabs,LogOut,ShieldCheck,Wifi} from 'lucide-react';
 
 
-export function Login({request,session,onLogin}){
+function QuickLogin({request,onLogin,onPassword}){
+  const [students,setStudents]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  async function enter(role,id){
+    setBusy(true);setError('');
+    try{const result=await request('admin/quick','POST',{role,id});if(result.students)setStudents(result.students);else onLogin(result)}
+    catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <main className="entry"><section>
+    <div className="entry-brand"><NotebookTabs/> Ders Defteri</div>
+    <h1>{students?'Hangi öğrenci?':'Kim olarak gireceksin?'}</h1>
+    <div className="quick-login">{students?students.map(s=><button key={s.id} disabled={busy} onClick={()=>enter('student',s.id)}>{s.name}</button>)
+      :[['teacher',Presentation,'Öğretmen'],['student',GraduationCap,'Öğrenci'],['owner',ShieldCheck,'Sahip']].map(([role,Icon,title])=><button key={role} disabled={busy} onClick={()=>enter(role)}><Icon size={22}/>{title}</button>)}</div>
+    {error&&<span role="alert">{error}</span>}
+    <button className="switch-account" onClick={students?()=>setStudents(null):onPassword}>{students?'Geri dön':'Parola veya kodla giriş'}</button>
+  </section></main>;
+}
+
+export function Login(props){
+  const [quick,setQuick]=useState(!!props.session.quick&&!window.DersLink);
+  return quick?<QuickLogin {...props} onPassword={()=>setQuick(false)}/>:<PasswordLogin {...props} onQuick={props.session.quick&&!window.DersLink?()=>setQuick(true):null}/>;
+}
+
+function PasswordLogin({request,session,onLogin,onQuick}){
   const [student,setStudent]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [register,setRegister]=useState(!session.configured);
   async function submit(e){
@@ -26,6 +48,7 @@ export function Login({request,session,onLogin}){
       <button disabled={busy}>{student?'Kodla giriş yap':register?'Kaydol':'Giriş yap'}</button>
     </form>
     {!student&&!window.DersLink&&session.configured&&<button className="switch-account" onClick={()=>{setRegister(!register);setError('')}}>{register?'Zaten kayıtlıyım · Giriş yap':'Yeni öğretmen kaydı'}</button>}
+    {onQuick&&<button className="switch-account" onClick={onQuick}>Şifresiz girişe dön</button>}
     {window.DersLink&&<button onClick={()=>window.DersLink.close()}>Telefondaki deftere dön</button>}
   </section></main>;
 }

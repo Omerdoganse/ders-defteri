@@ -1,4 +1,6 @@
 import {platform} from './platform.js';
+import {existsSync} from 'node:fs';
+import {dirname,join} from 'node:path';
 import {createHash,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {localDate,openDB,storeRow,row} from './db.js';
 import {addresses,share} from './sync.js';
@@ -46,6 +48,8 @@ export function installAdmin(app,db){
     sessions.delete(token(req));
     if(req.user?.sid)req.db.prepare('DELETE FROM '+(req.user.parent?'FamilyDevices':'Devices')+' WHERE digest=?').run(digest(token(req)));
   }
+  // Prototip ayarı: kayıt klasöründe sifresiz-giris.txt varsa bu bilgisayarda parola sorulmaz. Dosya silinince kapanır.
+  const quick=req=>!req.socket.encrypted&&!db.memory&&existsSync(join(dirname(db.name),'sifresiz-giris.txt'));
   function info(user){
     if(user?.tid===0)return {configured:true,role:'owner',authenticated:true,email:owner().email,temporary:!!owner().temporary};
     const first=db.prepare('SELECT email FROM Teachers WHERE id=1').get();
@@ -85,7 +89,28 @@ export function installAdmin(app,db){
     }
     next();
   });
-  app.get('/api/admin/session',(req,res)=>res.json(info(req.user)));
+  app.get('/api/admin/session',(req,res)=>res.json({...info(req.user),quick:quick(req)}));
+  app.post('/api/admin/quick',(req,res)=>{
+    if(!quick(req))return res.status(403).json({error:'Şifresiz giriş kapalı.'});
+    const {role}=req.body;
+    if(role==='owner'){
+      if(!owner())throw Error('Sahip hesabı henüz oluşturulmadı.');
+      return issue(req,res,0);
+    }
+    if(!['teacher','student'].includes(role))throw Error('Giriş türü geçersiz.');
+    // En son giriş yapan öğretmenin defteri açılır.
+    const teacher=db.prepare('SELECT id FROM Teachers JOIN Terms ON tid=id WHERE pending=0 AND id NOT IN (SELECT teacherId FROM Suspended) ORDER BY COALESCE(lastLogin,0) DESC,id LIMIT 1').get();
+    if(!teacher)throw Error('Önce öğretmen hesabı oluşturun.');
+    if(role==='teacher')return issue(req,res,teacher.id);
+    const records=book(teacher.id),students=records.prepare('SELECT id,name FROM Students WHERE active=1 ORDER BY name').all();
+    if(!students.length)throw Error('Önce öğretmen girişinden bir öğrenci ekleyin.');
+    if(students.length>1&&!req.body.id)return res.json({students});
+    const student=req.body.id?students.find(s=>s.id===req.body.id):students[0];
+    if(!student)throw Error('Aktif öğrenci seçin.');
+    // Öğrenci oturumu davete bağlıdır. Davet yoksa oluşturulur, varsa kodu değişmez.
+    records.prepare('INSERT OR IGNORE INTO Invitations(studentId,code) VALUES(?,?)').run(student.id,teacher.id+randomBytes(6).toString('hex').toUpperCase());
+    issue(req,res,teacher.id,student.id);
+  });
   app.post('/api/admin/setup',(req,res)=>{
     if(req.socket.encrypted)return res.sendStatus(403);
     const email=address(req.body.email);
