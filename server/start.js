@@ -110,7 +110,8 @@ export async function serveClient(app, desktop) {
   const dist=resolve(root,'dist'), index=resolve(dist,'index.html');
   if(desktop && existsSync(index) && existsSync(resolve(dist,'assets'))){
     const built=statSync(index).mtimeMs;
-    const inputs=['index.html','package-lock.json','tailwind.config.js','postcss.config.js',
+    // setup.exe ile kurulan sürümde kaynak klasörü yoktur, yalnızca derlenmiş arayüz bulunur.
+    const inputs=!existsSync(resolve(root,'src'))?[]:['index.html','package-lock.json','tailwind.config.js','postcss.config.js',
       ...readdirSync(resolve(root,'src'),{recursive:true}).map(file=>'src/'+file),
       ...['planner-core.js','planner-ui.js','planner.css'].map(file=>'android/assets/'+file)];
     if(inputs.every(file=>statSync(resolve(root,file),{throwIfNoEntry:false})?.mtimeMs<=built)){

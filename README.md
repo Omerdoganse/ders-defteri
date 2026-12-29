@@ -13,6 +13,13 @@ Yedek indir düğmesi, raporda uygulanan filtrelerden bağımsız olarak öğret
 Windows başlatıcısıyla hızlı açılış için kurulum ve kaynak güncellemelerinden sonra `npm run build` çalıştırın. Başlatıcı, güncel derleme varsa doğrudan bu dosyaları kullanır. Kaynaklar daha yeniyse veya derleme yoksa Vite devreye girer. Geliştirme için `npm run dev` her zaman Vite kullanır.
 
 
+## Kurulum dosyası (setup.exe)
+
+`npm run kurulum` komutu proje klasörünün yanındaki `Kurulum` klasörüne `setup.exe` dosyasını koyar. Kuran kişinin Node.js, .NET, internet ya da yönetici izni gerekmez. Uygulama kullanıcının kendi klasörüne kurulur, masaüstüne ve Başlat menüsüne kısayol konur. Windows ayarlarından kaldırılabilir. Kurmak, yenilemek ve kaldırmak `%USERPROFILE%\DersDefteri` içindeki kayıtlara dokunmaz.
+
+Üretmek için Windows, Node.js 24, .NET 10 SDK ve `npm ci` ile kurulmuş paketler gerekir. Dosya imzasızdır, Windows ilk açılışta uyarı gösterebilir. DevExtreme deneme koşulları dağıtıma izin vermediği için `setup.exe` depoya konmaz.
+
+
 ## Öğretmenler ve öğrenci davetleri
 
 Öğretmen kaydı için e-posta ve parola yeterlidir. Eski yönetici parolanız varsa ilk girişte kullanacağınız e-postayı bu parolayla birlikte girin. Yeni öğretmen kaydı ayrı, boş bir defter açar. E-posta yerel kullanıcı adıdır. Doğrulama e-postası gönderilmez.

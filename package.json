@@ -9,6 +9,7 @@
     "build": "vite build",
     "android:assets": "node android/build.mjs",
     "android:paket": "powershell -NoProfile -ExecutionPolicy Bypass -File android/paketle.ps1",
+    "kurulum": "node kurulum/paketle.mjs",
     "lisans": "devextreme-license --out src/devextreme-license.js --force",
     "postinstall": "npm run lisans",
     "seed": "node server/seed.js"

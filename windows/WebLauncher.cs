@@ -19,7 +19,9 @@ static class WebLauncher
             string entry = Path.Combine(project, "server", "start.js");
             if (!File.Exists(entry))
                 throw new IOException("Ders Defteri proje klasörü bulunamadı: " + project);
-            var start = new ProcessStartInfo("node.exe")
+            // setup.exe, Node.js'i başlatıcının yanına koyar.
+            string bundled = Path.Combine(AppContext.BaseDirectory, "node.exe");
+            var start = new ProcessStartInfo(File.Exists(bundled) ? bundled : "node.exe")
             {
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = project
             };
