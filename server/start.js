@@ -1,7 +1,8 @@
-import {installLearning,feed,exportLearning} from './learning.js';
+import {downloadBackup,restoreBackup} from './backup.js';
+import {installLearning,feed} from './learning.js';
 import express from 'express';
-import {createServer as createVite} from 'vite';
-import {openDB,entities,localDate,storeRow,createRecord,setDue,complete,restore,snapshot,row,changePlan} from './db.js';
+import {existsSync, readdirSync, statSync} from 'node:fs';
+import {openDB,entities,storeRow,createRecord,setDue,complete,snapshot,row,changePlan} from './db.js';
 import {seed} from './seed.js';
 import {installAdmin} from './admin.js';
 import {fileURLToPath} from 'node:url';
@@ -21,7 +22,7 @@ export function api(db) {
     next();
   });
   const parse=express.json({limit:'32mb'});
-  app.use('/api',(req,res,next)=>req.path==='/restore'?next():parse(req,res,next),(req,res,next)=>{
+  app.use('/api',(req,res,next)=>/^\/restore\/?$/i.test(req.path)?next():parse(req,res,next),(req,res,next)=>{
     res.set('Cache-Control','no-store');
     if(['POST','PUT'].includes(req.method) && !req.is('application/json')) return res.status(415).json({error:'JSON isteği gerekli.'});
     next();
@@ -75,12 +76,8 @@ export function api(db) {
     const clean=({note,...r})=>r;
     res.json({learning,notices:req.user.parent?[]:own('notices'),routines:own('routines'),students:[{id:sid,name,level,planner}],lessons:own('lessons').map(clean),payments:own('payments').map(clean),homework:own('homework'),totals:own('totals')});
   });
-  app.get('/api/backup',(req,res)=>{
-    const {totals,...data}=snapshot(req.db);
-    data.learning=exportLearning(req.db);
-    res.attachment('ders-defteri-yedek-'+localDate()+'.json').json({app:'ders-defteri',version:1,data});
-  });
-  app.post('/api/restore',express.json({limit:'192mb'}),(req,res)=>{ restore(req.db,req.body); res.json({ok:true}); });
+  app.get('/api/backup',downloadBackup);
+  app.post('/api/restore',restoreBackup);
   app.post('/api/lessons/:id/complete',(req,res)=>res.json({id:req.db.transaction(()=>complete(req.db,req.params.id,req.body))()}));
   for(const table of Object.values(entities)) {
     const path='/api/'+table.toLowerCase();
@@ -107,13 +104,34 @@ export function api(db) {
   });
   return app;
 }
+// Windows başlatıcısında hazır dosyaları kullan. Kaynak daha yeniyse eski arayüzü açma.
+export async function serveClient(app, desktop) {
+  const root=fileURLToPath(new URL('../',import.meta.url));
+  const dist=resolve(root,'dist'), index=resolve(dist,'index.html');
+  if(desktop && existsSync(index) && existsSync(resolve(dist,'assets'))){
+    const built=statSync(index).mtimeMs;
+    const inputs=['index.html','package-lock.json','tailwind.config.js','postcss.config.js',
+      ...readdirSync(resolve(root,'src'),{recursive:true}).map(file=>'src/'+file),
+      ...['planner-core.js','planner-ui.js','planner.css'].map(file=>'android/assets/'+file)];
+    if(inputs.every(file=>statSync(resolve(root,file),{throwIfNoEntry:false})?.mtimeMs<=built)){
+      app.use('/assets',express.static(resolve(dist,'assets'),{maxAge:'1y',immutable:true}));
+      app.get(['/','/index.html'],(_req,res)=>res.set('Cache-Control','no-cache').sendFile(index));
+      return;
+    }
+  }
+  const {createServer}=await import('vite');
+  const vite=await createServer({root,server:{middlewareMode:true,hmr:false,fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/data/**','**/*.db','**/*.db-*']}},appType:'spa'});
+  app.use(vite.middlewares);
+}
+
 if(resolve(process.argv[1]||'.')===fileURLToPath(import.meta.url)) {
   const db=openDB(); seed(db);
   const app=api(db);
-  const vite=await createVite({server:{middlewareMode:true,hmr:false,fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/data/**','**/*.db','**/*.db-*']}},appType:'spa'});
-  app.use(vite.middlewares);
+  await serveClient(app,Number(process.env.DERS_OTO_KAPAT)>0);
   const port=Number(process.env.PORT||3000);
   const server=app.listen(port,'127.0.0.1',()=>console.log('Ders Defteri • http://localhost:'+port));
+  // The loopback service also accepts large teacher backups. The separate LAN service never allows restores.
+  server.requestTimeout=30*60*1000;
   server.on('error',err=>{console.error(err.message);process.exit(1)});
   // Windows başlatıcısı bekleme süresini (saniye) verir: son pencere kapanınca, ağ paylaşımı da kapalıysa sunucu durur.
   const idle=Number(process.env.DERS_OTO_KAPAT);

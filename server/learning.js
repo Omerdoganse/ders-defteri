@@ -49,9 +49,6 @@ function insert(db,{id,studentId,kind,author,created,details:payload,attachment,
   if(kind==='check')db.prepare("DELETE FROM Learning WHERE kind='check' AND studentId=? AND json_extract(details,'$.ref')=?").run(studentId,d.ref);
   return db.prepare('INSERT INTO Learning VALUES(?,?,?,?,?,?,?,?)').run(id??null,studentId,kind,author,created,JSON.stringify(d),file,task||null).lastInsertRowid;
 }
-export function exportLearning(db){
-  return db.prepare('SELECT * FROM Learning ORDER BY id').all().map(r=>({...r,details:JSON.parse(r.details)}));
-}
 export function importLearning(db,items=[]){
   db.exec('DELETE FROM Learning');
   for(const r of items)insert(db,r);

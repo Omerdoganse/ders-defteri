@@ -1,5 +1,6 @@
 // DevExtreme kurulumu: tema, Türkçe metinler ve lisans anahtarı.
 import 'devextreme/dist/css/dx.fluent-next.blue.light.css';
+import './devextreme.css';
 import config from 'devextreme/core/config';
 import {loadMessages,locale} from 'devextreme/localization';
 import turkish from 'devextreme/localization/messages/tr.json';
@@ -10,7 +11,7 @@ config({licenseKey}); // Anahtar yokken DevExtreme deneme bildirimini gösterir.
 loadMessages(turkish);
 locale('tr');
 
-export function setMode(dark){
-  document.documentElement.classList.toggle('dx-theme-mode-dark',dark);
-  themes.refreshMode();
-}
+// Tema kütüphanesi yalnızca ilk DevExtreme bileşeni açıldığında yüklenir.
+const refresh=()=>themes.refreshMode();
+window.addEventListener('ders-tema',refresh);
+if(import.meta.hot)import.meta.hot.dispose(()=>window.removeEventListener('ders-tema',refresh));

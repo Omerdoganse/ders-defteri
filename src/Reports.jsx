@@ -1,4 +1,5 @@
 import {Dues} from './Updates';
+import {reportTotals} from './reportRows';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -212,10 +213,9 @@ function Backup({ refresh }) {
     setFeedback('');
     setBusy(true);
     try {
-      const content = await file.text();
-      JSON.parse(content);
       if (!window.confirm('Mevcut veriler seçtiğiniz yedekteki kayıtlarla değiştirilecek. Geri yüklemek istiyor musunuz?')) return;
-      const response = await fetch('/api/restore', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:content });
+      setFeedback('Dosya denetleniyor. Geri yükleme tamamlanana kadar bu pencereyi açık tutun.');
+      const response = await fetch('/api/restore', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:file });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || 'Yedek geri yüklenemedi.');
@@ -223,15 +223,15 @@ function Backup({ refresh }) {
       await refresh();
       setFeedback('Yedek geri yüklendi.');
     } catch (error) {
-      setFeedback(error instanceof SyntaxError ? 'Seçilen dosya geçerli bir JSON yedeği değil.' : error.message);
+      setFeedback(error.message);
     } finally {
-      input.current.value = '';
+      if (input.current) input.current.value = '';
       setBusy(false);
     }
   }
 
   return <section className="card fin-section"><div className="fin-heading"><h2>Yerel yedekleme</h2><DatabaseBackup size={21}/></div>
-    <p className="fin-subtitle">Öğrenci, ders, ödev ve tahsilat kayıtlarını tek bir JSON dosyasına kaydedebilirsin.</p>
+      <p className="fin-subtitle">Öğrenci, ders, ödev ve tahsilat kayıtları ekleriyle birlikte tek bir JSON dosyasına kaydedilir. Büyük yedekler için bilgisayarda yeterli boş alan bırakın.</p>
     <div className="fin-actions"><a className="btn" href="/api/backup" download><Download size={16}/>Yedek indir</a>
       <button className="btn" disabled={busy} onClick={() => input.current.click()}><Upload size={16}/>{busy ? 'Geri yükleniyor…' : 'Yedekten geri yükle'}</button>
       <input type="file" ref={input} accept=".json,application/json" hidden onChange={event => restore(event.target.files[0])}/></div>
@@ -242,40 +242,49 @@ function Backup({ refresh }) {
 export function Reports({ data, refresh }) {
   const [studentId, setStudent] = useState('');
   const [month, setMonth] = useState(() => monthKey(new Date()));
-  const { lessons, payments, ledger, names } = useMemo(() => {
+  const [snapshot, setSnapshot] = useState(null);
+  const onReport = React.useCallback(next => setSnapshot(previous => {
+    if (previous && next && previous.source === next.source && previous.rows.length === next.rows.length &&
+        previous.rows.every((row, index) => row === next.rows[index])) return previous;
+    return next;
+  }), []);
+  const { source, names } = useMemo(() => {
     const names = new Map(data.students.map(student => [student.id, student.name]));
     const lessons = data.lessons.filter(row => matches(row, studentId, month));
     const payments = data.payments.filter(row => matches(row, studentId, month));
     const ledger = [
-      ...lessons.map(row => ({ id:'ders' + row.id, date:row.date, time:row.start, student:names.get(row.studentId), kind:'Ders', subject:row.subject,
+      ...lessons.map(row => ({ id:'ders' + row.id, studentId:row.studentId, duration:row.status === 'done' ? hours(row) : 0, date:row.date, time:row.start, student:names.get(row.studentId), kind:'Ders', subject:row.subject,
         hours:row.start + '–' + row.end, status:statusName[row.status], note:row.topic || '', earned:row.status === 'done' ? row.fee : 0, paid:0 })),
-      ...payments.map(row => ({ id:'tahsilat' + row.id, date:row.date, time:'', student:names.get(row.studentId), kind:'Tahsilat', subject:methodName[row.method],
+      ...payments.map(row => ({ id:'tahsilat' + row.id, studentId:row.studentId, duration:0, date:row.date, time:'', student:names.get(row.studentId), kind:'Tahsilat', subject:methodName[row.method],
         hours:'', status:'', note:row.note || '', earned:0, paid:row.amount })),
     ].sort((a, b) => b.date.localeCompare(a.date) || a.time.localeCompare(b.time));
-    return { lessons, payments, ledger, names };
+    return { source:ledger, names };
   }, [data, studentId, month]);
-  const completed = lessons.filter(row => row.status === 'done');
-  const earned = sum(completed, row => row.fee);
-  const paid = sum(payments, row => row.amount);
-  const duration = sum(completed, hours);
+  const ready = snapshot?.source === source;
+  const ledger = ready ? snapshot.rows : [];
+  const { hours:duration, earned, paid } = reportTotals(ledger);
+  const students = new Set(ledger.map(row => row.studentId));
   const chart = makeChart(data.lessons.filter(row => !studentId || row.studentId === Number(studentId)), month);
-  const studentTitle = names.get(Number(studentId)) || 'Tüm öğrenciler';
+  const chartTitle = names.get(Number(studentId)) || 'Tüm öğrenciler';
+  const studentTitle = students.size === 1 ? ledger[0].student : ledger.length < source.length ? students.size + ' öğrenci' : chartTitle;
   const period = month ? new Intl.DateTimeFormat('tr-TR', { month:'long', year:'numeric' }).format(new Date(month + '-01T12:00:00')) : 'Tüm dönemler';
   // Ekrandaki tablo, CSV dosyası ve yazdırılan döküm aynı sütunları kullanır.
   const cells = (row, amount) => ledgerColumns.map(({ dataField:field }) => field === 'date' ? trDate(row.date) : field === 'earned' || field === 'paid' ? amount(row[field]) : row[field]);
   return <div className="finance-view"><style>{scopedStyles}</style><div className="page-head"><h1>Raporlar &amp; Yedekleme</h1></div>
     <div className="fin-stack"><section className="card fin-section"><div className="fin-heading"><h2>Ders ve ödeme dökümü</h2>
-      <div className="fin-actions"><button className="btn" onClick={() => downloadCSV([ledgerColumns.map(c => c.caption), ...ledger.map(row => cells(row, value => number.format(value)))], 'Ders dökümü - ' + studentTitle + ' - ' + period)}>
-        <FileSpreadsheet size={16}/>CSV indir</button><button className="btn" onClick={() => window.print()}><Printer size={16}/>Yazdır / PDF</button></div></div>
-      <Filters {...{ students:data.students, studentId, setStudent, month, setMonth }}/></section>
+      <div className="fin-actions"><button className="btn" disabled={!ledger.length} onClick={() => downloadCSV([ledgerColumns.map(c => c.caption), ...ledger.map(row => cells(row, value => number.format(value)))], 'Ders dökümü - ' + studentTitle + ' - ' + period)}>
+        <FileSpreadsheet size={16}/>CSV indir</button><button className="btn" disabled={!ledger.length} onClick={() => window.print()}><Printer size={16}/>Yazdır / PDF</button></div></div>
+      <Filters {...{ students:data.students, studentId, setStudent, month, setMonth }}/>
+      <p className="fin-status" role="status">{!ready ? 'Döküm hazırlanıyor…' : !ledger.length ? 'Seçime uygun kayıt bulunamadı.' :
+        `Döküme ${students.size} öğrencinin tüm sayfalardaki ${ledger.length} kaydı dahil.`}</p></section>
     <Stats entries={ [['Ders saati', number.format(duration) + ' saat', CalendarDays], ['Kazanılan gelir', currency.format(earned), ChartNoAxesCombined], ['Tahsil edilen', currency.format(paid), Banknote]] }/>
-    <section className="card fin-section"><h2>Aylık hakediş ve ders saati</h2><p className="fin-subtitle">{studentTitle} · {chart[0].month} – {chart[5].month}</p>
+    <section className="card fin-section"><h2>Aylık hakediş ve ders saati</h2><p className="fin-subtitle">{chartTitle} · {chart[0].month} – {chart[5].month}</p>
       <div className="fin-chart"><Plot rows={chart} label="month" height={265} legend series={[
         { field:'earned', name:'Hakediş (₺)', type:'bar', color:'#378b81', format:currency.format },
         { field:'hours', name:'Ders saati', type:'line', color:'#ab783d', right:true, format:value => number.format(value) + ' saat' },
       ]}/></div></section>
     <section className="card fin-section"><div className="fin-heading"><h2>İşlem ayrıntıları</h2><span>{ledger.length} kayıt</span></div>
-      <Grid rows={ledger} columns={ledgerColumns} totals={['earned','paid']} search filter empty="Seçilen öğrenci ve döneme ait işlem bulunmuyor."/></section>
+      <Grid rows={source} onReport={onReport} columns={ledgerColumns} totals={['earned','paid']} search filter empty="Seçilen öğrenci ve döneme ait işlem bulunmuyor."/></section>
     <Backup refresh={refresh}/></div>
     <PrintSheet><h1>Ders ve ödeme dökümü</h1><p>{studentTitle} · {period}</p>
       <div className="print-totals"><p>Ders saati <b>{number.format(duration)}</b></p><p>Hakediş <b>{currency.format(earned)}</b></p>

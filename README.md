@@ -6,7 +6,11 @@ Kayıtlar kullanıcı klasörünüzdeki `DersDefteri\dersler.db` dosyasındadır
 
 Tamamlanan tekil dersler kayıttaki ücretle borç oluşturur. Paket tahsilatında girilen ders sayısı kredi ekler. Paket dersleri tamamlandığında bir kredi kullanılır. Paket dersinin hakedişi, paket ücretinin paket ders sayısına bölünmesiyle hesaplanır. Öğrencinin ücretini veya modelini değiştirince tamamlanmamış dersler yeni tarifeye geçer, tamamlanan dersler değişmez. Tek bir dersin ücretini o dersi düzenleyerek değiştirebilirsiniz. Pasife alınan öğrencinin bugünden itibaren planlı dersleri iptal edilir ve saatleri boşalır.
 
-Raporlar ve Yedekleme ekranından tüm kayıtları JSON olarak indirebilirsiniz. Geri yükleme mevcut kayıtları seçilen yedekle değiştirir. Rapor ve makbuzları PDF olarak saklamak için yazdırma penceresinde PDF seçeneğini kullanın.
+Raporlar ve Yedekleme ekranında öğrenci ve dönem seçimi, arama metni ve sütun filtreleri birlikte uygulanır. CSV ve yazdırılabilir döküm tüm sayfalardaki eşleşmeleri içerir. Arama sonucunda kayıt kalmadığında dışa aktarma kapatılır. Bir veliye göndermeden önce öğrenci adını ve kayıt sayısını kontrol edin. Rapor ve makbuzları PDF olarak saklamak için yazdırma penceresinde PDF seçeneğini kullanın.
+
+Yedek indir düğmesi, raporda uygulanan filtrelerden bağımsız olarak öğretmenin defterini ve eklerini tek bir JSON dosyasına kaydeder. Dosyayı güvenli bir yerde tutun. Geri yükleme mevcut kayıtları seçilen yedekle değiştirir. Büyük dosyalar geçici SQLite alanında parça parça işlenir. Diskte boş alan bırakın ve işlem tamamlanana kadar uygulamayı açık tutun. Geçersiz bir kayıt varsa işlem geri alınır. Büyük dosya testini çalıştırmak için PowerShell'de `$env:DERS_LARGE_BACKUP_TEST='1'` ayarından sonra `node --max-old-space-size=128 --test test/backup.test.js` komutunu kullanabilirsiniz.
+
+Windows başlatıcısıyla hızlı açılış için kurulum ve kaynak güncellemelerinden sonra `npm run build` çalıştırın. Başlatıcı, güncel derleme varsa doğrudan bu dosyaları kullanır. Kaynaklar daha yeniyse veya derleme yoksa Vite devreye girer. Geliştirme için `npm run dev` her zaman Vite kullanır.
 
 
 ## Öğretmenler ve öğrenci davetleri

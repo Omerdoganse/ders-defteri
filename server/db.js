@@ -163,21 +163,21 @@ export function snapshot(db) {
   });
   return {students,lessons,payments,homework,totals,dues:db.prepare('SELECT * FROM Dues ORDER BY due,studentId').all(),notices:all('Notices'),routines:db.prepare('SELECT * FROM Routines ORDER BY studentId').all()};
 }
-export function restore(db,backup) {
+export function restore(db,backup,rows=key=>backup.data[key]??[]) {
   if(backup?.version!==1 || backup.app!=='ders-defteri') fail('Ders Defteri sürüm 1 yedeği seçin.');
   const sets=[['Students','students'],['Lessons','lessons'],['Payments','payments'],['Homework','homework']];
   for(const [,key] of sets) if(!Array.isArray(backup.data?.[key])) fail('Yedekte eksik tablo var.');
   db.transaction(()=>{
     db.exec('DELETE FROM Students');
-    for(const [table,key] of sets) for(const r of backup.data[key]) storeRow(db,table,r,r.id,true);
-    importLearning(db,backup.data.learning);
-    for(const r of backup.data.dues||[]){
+    for(const [table,key] of sets) for(const r of rows(key)) storeRow(db,table,r,r.id,true);
+    importLearning(db,rows('learning'));
+    for(const r of rows('dues')){
       if(r.paymentId!=null&&row(db,'Payments',r.paymentId).studentId!==r.studentId)fail('Vade ve öğrenci eşleşmiyor.');
       db.prepare('INSERT INTO Dues VALUES(?,?,?)').run(id(r.studentId),date(r.due),r.paymentId??null);
     }
-    for(const r of backup.data.notices||[])db.prepare('INSERT INTO Notices VALUES(?,?,?,?,?)').run(id(r.id),id(r.studentId),str(r.body,true),id(r.sent),r.seen?1:0);
-    for(const r of backup.data.routines||[])db.prepare('INSERT INTO Routines VALUES(?,?)').run(id(r.studentId),str(r.summary,true));
-    for(const s of backup.data.students)if(s.planner){
+    for(const r of rows('notices'))db.prepare('INSERT INTO Notices VALUES(?,?,?,?,?)').run(id(r.id),id(r.studentId),str(r.body,true),id(r.sent),r.seen?1:0);
+    for(const r of rows('routines'))db.prepare('INSERT INTO Routines VALUES(?,?)').run(id(r.studentId),str(r.summary,true));
+    for(const s of rows('students'))if(s.planner){
       if(typeof s.planner!=='object'||Array.isArray(s.planner))fail('Çizelge verisi geçersiz.');
       for(const [key,r] of Object.entries(s.planner)){
         if(r.id!==key)fail('Çizelge kaydı geçersiz.');

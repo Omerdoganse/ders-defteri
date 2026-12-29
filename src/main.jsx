@@ -1,21 +1,40 @@
-import Owner from './Owner';
 import {Alerts} from './Updates';
-import React,{useEffect,useState} from 'react';
+import React,{lazy,Suspense,useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {NotebookTabs,LayoutDashboard,CalendarDays,UsersRound,Wallet,Files,Sun,Moon} from 'lucide-react';
-import {Dashboard,Calendar} from './Overview';
-import {Editors,Students} from './Editors';
-import {Finance,Reports} from './Reports';
 import {ShieldCheck} from 'lucide-react';
-import {Admin} from './Admin';
-import {setMode} from './devextreme';
 import './style.css';
-import {Coaching,Hub,FamilyView} from './Studio';
 import {Bell,GraduationCap} from 'lucide-react';
 import {Login} from './Access';
 import './mobile';
 import './glass.css';
-import './devextreme.css';
+
+// Her ekranın kodu ilk açıldığında indirilir. Aynı modüldeki ekranlar kodu paylaşır.
+const screen=(load,name)=>lazy(async()=>({default:(await load())[name]}));
+const Owner=lazy(()=>import('./Owner'));
+const Dashboard=screen(()=>import('./Overview'),'Dashboard');
+const Calendar=lazy(()=>import('./Calendar'));
+const Students=screen(()=>import('./Editors'),'Students');
+const Editors=screen(()=>import('./Editors'),'Editors');
+const Finance=screen(()=>import('./Reports'),'Finance');
+const Reports=screen(()=>import('./Reports'),'Reports');
+const Admin=screen(()=>import('./Admin'),'Admin');
+const Coaching=screen(()=>import('./Studio'),'Coaching');
+const Hub=screen(()=>import('./Studio'),'Hub');
+const FamilyView=screen(()=>import('./Studio'),'FamilyView');
+const loading=<p role="status">Yükleniyor…</p>;
+
+class ScreenBoundary extends React.Component {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){
+    if(this.state.failed)return <section className="card" role="alert">
+      <p>Ekran yüklenemedi. Bağlantıyı kontrol edip sayfayı yenileyin.</p>
+      <button className="btn" onClick={()=>location.reload()}>Yenile</button>
+    </section>;
+    return <Suspense fallback={loading}>{this.props.children}</Suspense>;
+  }
+}
 
 const sections=[
   ['dashboard','Genel Bakış',LayoutDashboard,Dashboard],
@@ -67,7 +86,13 @@ function Workspace({role,email}){
   },[]);
   useEffect(()=>{refresh().catch(e=>setFailure(e.message));const change=()=>{setStack([]);setSection(location.hash.slice(1)||'dashboard');};
     window.addEventListener('hashchange',change);return ()=>window.removeEventListener('hashchange',change);},[]);
-  useEffect(()=>{document.documentElement.classList.toggle('dark',dark);setMode(dark);localStorage.setItem('ders-tema',dark?'dark':'light');},[dark]);
+  useEffect(()=>{
+    const classes=document.documentElement.classList;
+    classes.toggle('dark',dark);
+    classes.toggle('dx-theme-mode-dark',dark);
+    window.dispatchEvent(new Event('ders-tema'));
+    localStorage.setItem('ders-tema',dark?'dark':'light');
+  },[dark]);
   useEffect(()=>{
     if(role!=='student')return;
     const pulse=()=>request('presence','POST',{active:!document.hidden&&document.hasFocus()}).catch(()=>{});
@@ -108,8 +133,8 @@ function Workspace({role,email}){
       </aside><footer className="session-tools"><small className="teacher-email">{email}</small><button className="btn" onClick={logout}>Çıkış</button><button className="btn" onClick={()=>setDark(!dark)}>{dark?<Sun size={18}/>:<Moon size={18}/>} {dark?'Aydınlık mod':'Karanlık mod'}</button></footer>
     <main className="workspace">{failure&&<div role="alert" className="card">{failure} <button onClick={()=>refresh().catch(e=>setFailure(e.message))}>Tekrar dene</button></div>}
     {data&&<Alerts {...{data,request,refresh}}/>}
-    {data?<div className="page-motion" key={current}><Page {...{data,open,save,remove,go,refresh,request}}/></div>:!failure&&<p>Kayıtlar yükleniyor…</p>}</main>
-    {data&&<Editors {...{data,open,save,remove,close,keepTab}} editor={stack.at(-1)}/>}</div>;
+    {data?<div className="page-motion" key={current}><ScreenBoundary><Page {...{data,open,save,remove,go,refresh,request}}/></ScreenBoundary></div>:!failure&&<p>Kayıtlar yükleniyor…</p>}</main>
+    {data&&stack.length>0&&<ScreenBoundary><Editors {...{data,open,save,remove,close,keepTab}} editor={stack.at(-1)}/></ScreenBoundary>}</div>;
 }
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<ScreenBoundary><App/></ScreenBoundary>);
 
