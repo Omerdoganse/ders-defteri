@@ -74,7 +74,7 @@ try {
     ...['System.IO.Compression','System.IO.Compression.FileSystem','Microsoft.CSharp','System.Core','System.Windows.Forms','System.Drawing'].map(r=>'/r:'+r+'.dll'),
     ...ek,join(kok,'kurulum','Kurulum.cs')],{stdio:['ignore','inherit','inherit']});
   derle(join(paket,'kaldir.exe'));
-  const yasak=readdirSync(paket,{recursive:true}).filter(d=>/\.(db|sqlite|key|pem|pfx|jks|apk)$|sifresiz-giris|signing\.xml|devextreme-license/i.test(d));
+  const yasak=readdirSync(paket,{recursive:true}).filter(d=>/\.(db|sqlite|key|pem|pfx|jks|apk)$|sifresiz-giris|gemini-anahtari|signing\.xml|devextreme-license/i.test(d));
   if(yasak.length) throw Error('Pakete girmemesi gereken dosyalar: '+yasak.join(', '));
   calistir(join(windir,'System32','tar.exe'),['-a','-c','-f',join(is,'paket.zip'),...readdirSync(paket)],{cwd:paket});
   mkdirSync(cikti,{recursive:true});

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CalendarDays, CalendarCheck2, CalendarClock, CircleDollarSign, Wallet, UsersRound, Plus, Check, X, CalendarSync, Bell, ChartNoAxesCombined } from 'lucide-react';
 import { Plot } from './Plot';
+import { DayPlan, IncomingWork } from './Assistant';
 
 const lira = value => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(value || 0);
 const key = date => [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
@@ -27,21 +28,30 @@ function useCancel(save) {
   return {error,setError,cancel};
 }
 
+const clock = () => new Date().toTimeString().slice(0,5);
+// Derslerin arasındaki boş saatler de yazılır.
+function gapBefore(lessons,i) {
+  if(i===0 || lessons[i].status==='cancelled') return '';
+  const end = lessons.slice(0,i).filter(l=>l.status!=='cancelled').reduce((m,l)=>l.end>m?l.end:m,'');
+  return end && end<lessons[i].start ? end+' – '+lessons[i].start+' boş' : '';
+}
 function Agenda({lessons,students,open,save}) {
+  const now = clock();
   const {error,cancel} = useCancel(save);
   return <>{error && <p role="alert" className="ov-cancel">{error}</p>}
     {lessons.length === 0 && <p className="ov-empty">Bu gün için kayıtlı ders yok.</p>}
-    {lessons.map(lesson => {
-      const name = students.find(s => s.id===lesson.studentId)?.name;
-      return <div key={lesson.id} className="ov-agenda-row">
+    {lessons.map((lesson,i) => {
+      const name = students.find(s => s.id===lesson.studentId)?.name, gap = gapBefore(lessons,i);
+      const live = pending(lesson) && lesson.start<=now && now<lesson.end;
+      return <React.Fragment key={lesson.id}>{gap && <p className="ov-gap">{gap}</p>}<div className="ov-agenda-row">
         <span className="ov-time">{lesson.start}<small>{lesson.end}</small></span>
-        <div className="ov-agenda-info"><strong>{name}</strong><small>{lesson.subject} · {states[lesson.status]}</small></div>
+        <div className="ov-agenda-info"><strong>{name}</strong><small>{lesson.subject} · {states[lesson.status]}{live && <b className="ov-live"> · Şu an</b>}</small></div>
         {pending(lesson) ? <div className="ov-actions">
           <button type="button" className="ov-complete" title="Dersi tamamla" aria-label={name+' için dersi tamamla'} onClick={()=>open({type:'complete',item:lesson})}><Check size={15}/> Tamamla</button>
           <button type="button" title="Dersi ertele" aria-label={name+' için dersi ertele'} onClick={()=>open({type:'reschedule',item:lesson})}><CalendarSync size={15}/></button>
           <button type="button" title="Dersi iptal et" aria-label={name+' için dersi iptal et'} onClick={()=>cancel(lesson,name)}><X size={15}/></button>
         </div> : <button className="ov-btn" onClick={()=>open({type:'lesson',item:lesson})}>Ayrıntı</button>}
-      </div>;
+      </div></React.Fragment>;
     })}
   </>;
 }
@@ -58,7 +68,7 @@ function IncomeChart({payments,today}) {
     </div></div>;
 }
 
-export function Dashboard({data,open,save,go}) {
+export function Dashboard({data,open,save,go,request}) {
   const today = new Date(), todayKey = key(today), monthKey = todayKey.slice(0,7);
   const {lessons,students,payments,totals} = data;
   const nowLessons = lessons.filter(l=>l.date===todayKey).sort(byTime);
@@ -79,10 +89,11 @@ export function Dashboard({data,open,save,go}) {
     ['Aktif öğrenci',active.length,UsersRound,'violet']
   ];
   return <div className="ov-overview"><Header title="Genel bakış" subtitle={numericDate(today)+' · '+format(today,{weekday:'long'})} onPlan={()=>open({type:'lesson',date:todayKey})}/>
+    <DayPlan {...{data,todayKey,request}}/>
     <section aria-label="Ders ve finans özeti" className="ov-kpis">{cards.map(([label,value,Icon,color])=><article className="ov-card ov-stat" key={label}><span className={'ov-icon '+color}><Icon size={18}/></span><small>{label}</small><strong>{value}</strong></article>)}</section>
     <div className="ov-columns"><div className="ov-grid"><section className="ov-card"><div className="ov-section-title"><h2><CalendarDays size={20}/>Bugünün dersleri</h2><button className="ov-link" onClick={()=>go('calendar')}>Takvimi aç</button></div>
       <Agenda lessons={nowLessons} {...{students,open,save}}/></section><IncomeChart payments={payments} today={today}/></div>
-      <section className="ov-card"><div className="ov-section-title"><h2><Bell size={19}/>Ödeme ve paket takibi</h2></div>
+      <div className="ov-grid"><IncomingWork {...{data,todayKey,open,go}}/><section className="ov-card"><div className="ov-section-title"><h2><Bell size={19}/>Ödeme ve paket takibi</h2></div>
         {alerts.length===0 && <p className="ov-empty">Bekleyen bakiye veya bitmek üzere olan paket yok.</p>}
         {alerts.map(({student,account,due})=><button className="ov-alert-row" key={student.id} onClick={()=>open({type:'detail',item:student,studentId:student.id})}>
           <span className={'ov-avatar '+(account.balance>0?'amber':'violet')}>{student.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('')}</span>
@@ -92,7 +103,7 @@ export function Dashboard({data,open,save,go}) {
           </span>
           <span className="ov-amount">{account.balance>0?lira(account.balance):student.model==='package'?account.credits+' hak':''}</span>
         </button>)}
-      </section></div></div>;
+      </section></div></div></div>;
 }
 
 export {Header, useCancel, key, states, pending};

@@ -58,6 +58,18 @@ DevExtreme ücretli bir üründür. Anahtar yokken 30 günlük değerlendirme ko
 2. Anahtarı `%APPDATA%\DevExpress\DevExpress_License.txt` dosyasına kaydedin.
 3. Proje kökünde `npm run lisans` çalıştırın. Komut `src/devextreme-license.js` dosyasını yeniler. Bu dosyayı depoya eklemeyin.
 
+## Yapay zekâ ile günün planı (Gemini)
+
+Genel Bakış ekranındaki **Bugün ne yapacağız?** kartı bugünün derslerini, bekleyen ödev teslimlerini ve süresi dolan ödevleri özetler. Gemini anahtarı eklenirse **Gemini ile planla** düğmesi çıkar ve bu kayıtlardan saat saat bir iş planı hazırlanır. Anahtar yoksa ya da internet kesikse uygulamanın geri kalanı aynı şekilde çalışır.
+
+1. https://aistudio.google.com/apikey adresinde ücretsiz anahtar oluşturun.
+2. Anahtarı `%USERPROFILE%\DersDefteri\gemini-anahtari.txt` dosyasına tek satır olarak kaydedin. Uygulamayı yeniden başlatmak gerekmez, sayfayı yenileyin.
+3. Anahtarı kimseyle paylaşmayın ve depoya eklemeyin. Dosyayı silince özellik kapanır.
+
+Kod `server/assistant.js` içindedir. İstek yalnızca düğmeye basınca ve sunucudan gönderilir. Öğrenci ve veli adları kodla değiştirilir. Telefon, not, mesaj, dosya ve ödeme bilgisi gönderilmez. Ders adı, son konu, puan, ödev başlığı ve tarihler gönderilir. Ücretsiz sürümde Google gönderilen metni ürünlerini geliştirmek için kullanabildiğinden ödev başlıklarına kişisel bilgi yazmayın.
+
+Google'ın koşulları API'nin 18 yaşından küçüklerin kullanacağı ekranlarda çalıştırılmasına izin vermez. Bu yüzden Gemini yalnızca öğretmen ekranındadır. Öğrencinin **Bugün ne yapacağım?** kartı yapay zekâ kullanmadan doğrudan kayıtlardan hazırlanır. Varsayılan model `gemini-3.5-flash-lite` sürümüdür, `GEMINI_MODEL` ortam değişkeniyle değiştirilebilir.
+
 ## Şifresiz giriş (prototip)
 
 Kayıt klasörüne (`%USERPROFILE%\DersDefteri`) `sifresiz-giris.txt` adlı boş bir dosya koyunca giriş ekranında Öğretmen, Öğrenci ve Sahip düğmeleri çıkar ve parola sorulmaz. Yalnızca bu bilgisayarda çalışır, telefon bağlantısında geçerli değildir. Bilgisayarı kullanan herkes kayıtları görebilir. Dosyayı silince parolalı giriş geri gelir.

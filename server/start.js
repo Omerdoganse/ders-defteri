@@ -5,6 +5,7 @@ import {existsSync, readdirSync, statSync} from 'node:fs';
 import {openDB,entities,storeRow,createRecord,setDue,complete,snapshot,row,changePlan} from './db.js';
 import {seed} from './seed.js';
 import {installAdmin} from './admin.js';
+import {installAssistant} from './assistant.js';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 
@@ -30,6 +31,7 @@ export function api(db) {
   app.post('/api/bye',(req,res)=>{app.emit('bye');res.json({ok:true})});
   installAdmin(app,db);
   installLearning(app);
+  installAssistant(app,db);
   app.get('/api/planner/:id',(req,res)=>{
     row(req.db,'Students',req.params.id);
     res.json(JSON.parse(req.db.prepare('SELECT data FROM StudyPlan WHERE studentId=?').get(req.params.id)?.data||'{}'));

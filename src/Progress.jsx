@@ -65,7 +65,14 @@ export function Today({data,s,post}){
   const {daily,percent,streak,events}=metrics(data,s);
   const exam=events.find(e=>e.kind==='profile')?.exam;
   const days=exam?Math.round((Date.parse(exam)-Date.parse(today()))/86400000):null;
-  return <div className="studio-grid"><section className="card"><h2>Bugünün görevleri · %{percent}</h2><progress max="100" value={percent}/>
+  const now=today(),lessons=data.lessons.filter(l=>l.date===now&&l.status!=='cancelled').sort((a,b)=>a.start.localeCompare(b.start));
+  const homework=data.homework.filter(h=>h.status==='pending'&&h.due<=P.plus(now,2)).sort((a,b)=>a.due.localeCompare(b.due));
+  return <div className="studio-grid"><section className="card full"><h2><CalendarDays/> Bugün ne yapacağım?</h2>
+    {!lessons.length&&<p>Bugün dersin yok.</p>}
+    {lessons.map(l=><div className="day-row" key={'l'+l.id}><b>{l.start} – {l.end}</b><span>{l.subject}{l.status==='done'?' · Tamamlandı':''}</span></div>)}
+    {homework.map(h=><div className="day-row" key={'h'+h.id}><b>{h.due<now?'Gecikti':h.due===now?'Bugün teslim':date(h.due)}</b><span>{h.title}</span></div>)}
+    {!homework.length&&<p>Teslimi yaklaşan ödevin yok.</p>}
+  </section><section className="card"><h2>Bugünün görevleri · %{percent}</h2><progress max="100" value={percent}/>
     {!daily.length&&<p>Bugün planlanmış çalışma yok.</p>}
     {daily.map(t=><label className="check-row" key={t.id}><input type="checkbox" checked={t.done} onChange={()=>post({kind:'check',date:today(),ref:t.id,done:!t.done})}/>{t.start} · {t.topic} · {t.source}</label>)}
     <div className="chip-row"><span className="medal won"><Flame size={15}/> {streak} gün</span>{days!==null&&<span className="medal"><CalendarDays size={15}/> {days>0?'Sınava '+days+' gün':days===0?'Sınav bugün':'Sınav tarihi geçti'}</span>}</div>
