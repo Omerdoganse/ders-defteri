@@ -50,7 +50,7 @@ APK oluşturmak için proje kökünde `npm run android:paket` çalıştırın. K
 
 ## DevExtreme
 
-Takvim, tablolar ve grafikler DevExpress'in DevExtreme React bileşenleriyle çizilir. Ortak ayarlar `src/devextreme.js`, renkler `src/devextreme.css`, tablolar `src/Grid.jsx`, grafikler `src/Plot.jsx` içindedir.
+Takvim, tablolar, grafikler ve kayıt formları DevExpress'in DevExtreme React bileşenleriyle çizilir. Ortak ayarlar `src/devextreme.js`, renkler `src/devextreme.css`, tablolar `src/Grid.jsx`, grafikler `src/Plot.jsx`, öğrenci, ders, ödev ve tahsilat formları `src/RecordForm.jsx` içindedir.
 
 DevExtreme ücretli bir üründür. Anahtar yokken 30 günlük değerlendirme koşulları geçerlidir ve ekranda deneme bildirimi görünür. Bu sürede uygulama ve APK başkalarına dağıtılamaz.
 
