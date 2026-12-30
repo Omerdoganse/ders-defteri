@@ -13,6 +13,13 @@ Yedek indir düğmesi, raporda uygulanan filtrelerden bağımsız olarak öğret
 Windows başlatıcısıyla hızlı açılış için kurulum ve kaynak güncellemelerinden sonra `npm run build` çalıştırın. Başlatıcı, güncel derleme varsa doğrudan bu dosyaları kullanır. Kaynaklar daha yeniyse veya derleme yoksa Vite devreye girer. Geliştirme için `npm run dev` her zaman Vite kullanır.
 
 
+## Belgeler
+
+- Proje raporu: [PDF](docs/NTP-Proje-Raporu.pdf), [Word](docs/NTP-Proje-Raporu.docx)
+- Proje sunumu: [PDF](docs/NTP-Proje-Sunumu.pdf)
+- Kullanım kılavuzu: [PDF](docs/Ders-Defteri-1.9-Resimli-Kullanim-Kilavuzu.pdf)
+
+
 ## Kurulum dosyası (setup.exe)
 
 `npm run kurulum` komutu proje klasörünün yanındaki `Kurulum` klasörüne `setup.exe` dosyasını koyar. Kuran kişinin Node.js, .NET, internet ya da yönetici izni gerekmez. Uygulama kullanıcının kendi klasörüne kurulur, masaüstüne ve Başlat menüsüne kısayol konur. Windows ayarlarından kaldırılabilir. Kurmak, yenilemek ve kaldırmak `%USERPROFILE%\DersDefteri` içindeki kayıtlara dokunmaz.
