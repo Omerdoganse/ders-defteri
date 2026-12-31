@@ -10,6 +10,16 @@ async function api(path,method='GET',body){
   return result;
 }
 
+// Kurgu senaryolar. Gerçek kişi ya da görüşme değildir.
+const sampleVoices=[
+  ['M.K.','Matematik öğretmeni','Öğrencinin en çok yanlış yaptığı konuları görmek isterdim.'],
+  ['S.T.','İngilizce öğretmeni','Ödev olarak ses kaydı alabilmek isterdim.'],
+  ['B.A.','Fizik öğretmeni','Deneme netlerini grafikle izlemek isterdim.'],
+  ['E.Y.','İlkokul öğretmeni','Veliye kısa bir gelişim özeti göndermek isterdim.'],
+  ['N.C.','Müzik öğretmeni','Ertelenen dersi kolayca başka saate taşımak isterdim.'],
+  ['R.U.','LGS koçu','Günlük çalışmayı ve okunan sayfayı takip etmek isterdim.']
+];
+
 export function Admin({data,refresh,request}){
   const [session,setSession]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
@@ -54,5 +64,8 @@ export function Admin({data,refresh,request}){
         {name:'action',caption:'İşlem',hidingPriority:1,cellRender:({data:s})=><button disabled={busy} className="btn" onClick={()=>toggle(s)}>{s.active?'Pasife al':'Aktife al'}</button>}
       ]}/></div>
       <details className="card admin-block"><summary>Öğretmen parolasını değiştir</summary><form className="admin-login" onSubmit={credentials}>{password('current','Mevcut parola',true)}{password('password','Yeni parola')}{password('repeat','Yeni parolayı tekrar gir')}<button disabled={busy} className="btn primary">Parolayı güncelle</button></form></details>
+      <section className="card admin-block"><h2>Öğretmenler ne isterdi? (kurgu)</h2>
+      <p>Kişiler, baş harfler ve istekler kurgudur. Gerçek görüşme değildir.</p>
+      <ul className="sample-voices">{sampleVoices.map(([who,job,wish])=><li key={who}><b>{who} · {job}</b><span>{wish}</span></li>)}</ul></section>
     </>}</section>;
 }
